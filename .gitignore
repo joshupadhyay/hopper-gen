@@ -5,3 +5,4 @@ __pycache__/
 data/images/
 *.safetensors
 *.bin
+node_modules

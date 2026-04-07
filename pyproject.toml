@@ -15,3 +15,8 @@ dependencies = [
     "Pillow>=10.0.0",
     "requests>=2.31.0",
 ]
+
+[tool.uv.workspace]
+members = [
+    "k8s-deployment",
+]
