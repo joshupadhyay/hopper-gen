@@ -1,0 +1,136 @@
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write   # OIDC for AWS auth
+  contents: read
+
+jobs:
+  # ===========================================================================
+  # Job 1: Tests — runs on every push and PR across the whole repo
+  # ===========================================================================
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install frontend deps
+        working-directory: k8s-deployment/frontend
+        run: bun install --frozen-lockfile
+
+      - name: Run tests
+        working-directory: k8s-deployment/frontend
+        run: bun test
+
+  # ===========================================================================
+  # Job 2: CDK Lint — runs on PRs when k8s-deployment/cdk/ changes
+  # ===========================================================================
+  cdk-lint:
+    name: CDK Lint
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for CDK changes
+        id: changes
+        run: |
+          if git diff --name-only origin/main...HEAD | grep -q '^k8s-deployment/cdk/'; then
+            echo "changed=true" >> $GITHUB_OUTPUT
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.changed == 'true'
+        with:
+          node-version: '22'
+
+      - name: Install CDK dependencies
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: npm ci
+
+      - name: CDK synth (validate templates)
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: npx cdk synth --quiet
+
+      - name: TypeScript check
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: npx tsc --noEmit
+
+      - name: Skip CDK lint (no changes)
+        if: steps.changes.outputs.changed == 'false'
+        run: echo "No changes in k8s-deployment/cdk/ — skipping CDK lint"
+
+  # ===========================================================================
+  # Job 3: CDK Deploy — only runs on push to main when k8s-deployment/ changes
+  # ===========================================================================
+  cdk-deploy:
+    name: CDK Deploy
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # Check if k8s-deployment/ files changed in this push
+      - name: Check for CDK changes
+        id: changes
+        run: |
+          if git diff --name-only HEAD~1 HEAD | grep -q '^k8s-deployment/'; then
+            echo "changed=true" >> $GITHUB_OUTPUT
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.changed == 'true'
+        with:
+          node-version: '22'
+
+      - name: Configure AWS credentials
+        if: steps.changes.outputs.changed == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Install CDK dependencies
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: npm ci
+
+      - name: CDK diff
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: npx cdk diff
+
+      - name: CDK deploy
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: npx cdk deploy --require-approval never --outputs-file cdk-outputs.json
+
+      - name: Show outputs
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: cat cdk-outputs.json
+
+      - name: Skip CDK (no changes)
+        if: steps.changes.outputs.changed == 'false'
+        run: echo "No changes in k8s-deployment/ — skipping CDK deploy"

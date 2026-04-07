@@ -6,3 +6,7 @@ data/images/
 *.safetensors
 *.bin
 node_modules
+.next/
+.vercel/
+.claude-design/
+tsconfig.tsbuildinfo

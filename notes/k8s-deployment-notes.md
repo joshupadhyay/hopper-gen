@@ -123,10 +123,50 @@ k8s-deployment/
 
 - [x] Identified existing codebase structure
 - [x] Found existing FE on feat/frontend-deploy branch
-- [ ] Create k8s-deployment/ folder with uv init
-- [ ] Extract BE into standalone FastAPI (no Modal deps)
-- [ ] Build FE based on feat/frontend-deploy
-- [ ] Write Dockerfiles for both
-- [ ] Write k8s manifests
-- [ ] Set up EKS cluster
-- [ ] Deploy and test
+- [x] Create k8s-deployment/ folder with uv init
+- [x] Extract BE into standalone FastAPI (no Modal deps) — api.py
+- [x] Copy FE from feat/frontend-deploy branch
+- [x] Write Dockerfiles for both (CUDA backend, bun frontend)
+- [x] CDK stack: S3 bucket + 2 ECR repos + stubbed EKS cluster
+- [x] GHA workflow: deploy-infra.yml triggers CDK from k8s-deployment/cdk/
+- [ ] Populate k8s manifests (deployment, service, ingress YAMLs)
+- [ ] Set up AWS OIDC role for GHA
+- [ ] Run CDK deploy (creates S3 + ECR)
+- [ ] Build & push containers to ECR
+- [ ] Uncomment EKS in CDK, deploy cluster
+- [ ] Deploy k8s manifests, test end-to-end
+
+## Architecture Notes (for blog)
+
+### Why ALB if Kubernetes handles scaling?
+k8s scales PODS (horizontal replicas). But pods live inside the cluster's
+private network. You need a load balancer as the "front door" to get internet
+traffic INTO the cluster. The ALB:
+- Gives you a public URL
+- Terminates SSL
+- Routes / → FE pods, /api → BE pods
+- Created automatically by the AWS Load Balancer Controller when you define
+  a k8s Ingress resource — you don't create it manually in CDK.
+
+### ECR convention
+One repository per container image:
+- hopper-gen-api (backend — GPU inference, ~15GB image)
+- hopper-gen-web (frontend — Next.js, ~200MB image)
+
+### CDK structure
+CDK lives inside k8s-deployment/cdk/ (not at repo root) because the repo
+is primarily a Python/Modal project. GHA triggers CDK only when files in
+that path change.
+
+### What CDK creates vs what Kubernetes creates
+CDK (infrastructure):
+  - S3 bucket (shared image storage)
+  - ECR repos (container registries)
+  - EKS cluster + node groups (when uncommented)
+  - IAM roles, VPC, security groups
+
+Kubernetes (application):
+  - Pod deployments (how many replicas, which container, resource limits)
+  - Services (internal load balancing between pods)
+  - Ingress (creates ALB via AWS LB Controller)
+  - Secrets, ConfigMaps
