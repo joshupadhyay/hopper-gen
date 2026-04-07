@@ -170,3 +170,15 @@ Kubernetes (application):
   - Services (internal load balancing between pods)
   - Ingress (creates ALB via AWS LB Controller)
   - Secrets, ConfigMaps
+
+### Copying LoRA Weights from Modal → S3
+LoRA adapter weights live on Modal Volume `hopper-training-data` at `/data/adapters/v1/`.
+They're small (~50-200MB) so local transfer is fine:
+```bash
+# Download from Modal Volume to local
+modal volume get hopper-training-data adapters/v1 ./adapters-v1/
+
+# Upload to S3
+aws s3 cp ./adapters-v1/ s3://hopper-gallery-ACCOUNT_ID/models/adapters/v1/ --recursive
+```
+Then update backend ADAPTER_PATH env var to pull from S3 at startup, or bake weights into the container image.
