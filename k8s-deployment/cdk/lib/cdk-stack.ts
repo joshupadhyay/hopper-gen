@@ -3,7 +3,7 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import * as ecr from "aws-cdk-lib/aws-ecr";
 import * as eks from "aws-cdk-lib/aws-eks";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
-import * as iam from "aws-cdk-lib/aws-iam";
+import { KubectlV31Layer } from "@aws-cdk/lambda-layer-kubectl-v31";
 import { Construct } from "constructs";
 
 export class HopperGenStack extends cdk.Stack {
@@ -54,62 +54,55 @@ export class HopperGenStack extends cdk.Stack {
     });
 
     // =========================================================================
-    // EKS Cluster (STUBBED — uncomment when ready to deploy)
+    // EKS Cluster
     // =========================================================================
-    // The EKS cluster + node groups are the expensive part.
-    // GPU node group (g5.xlarge) is ~$1/hr.
-    // Uncomment when ready to actually deploy.
-    //
-    // const cluster = new eks.Cluster(this, 'HopperGenCluster', {
-    //   clusterName: 'hopper-gen',
-    //   version: eks.KubernetesVersion.V1_31,
-    //   defaultCapacity: 0, // We'll add node groups explicitly
-    // });
-    //
-    // // CPU node group — for frontend + system pods
-    // cluster.addNodegroupCapacity('CpuNodes', {
-    //   instanceTypes: [new ec2.InstanceType('t3.medium')],
-    //   minSize: 1,
-    //   maxSize: 3,
-    //   desiredSize: 2,
-    //   diskSize: 50,
-    //   labels: { 'workload': 'general' },
-    // });
-    //
-    // // GPU node group — for backend inference pods
-    // cluster.addNodegroupCapacity('GpuNodes', {
-    //   instanceTypes: [new ec2.InstanceType('g5.xlarge')], // 1x A10G GPU
-    //   minSize: 0,
-    //   maxSize: 2,
-    //   desiredSize: 1,
-    //   diskSize: 100, // Need space for model weights
-    //   labels: { 'workload': 'gpu' },
-    //   taints: [
-    //     {
-    //       key: 'nvidia.com/gpu',
-    //       value: 'true',
-    //       effect: eks.TaintEffect.NO_SCHEDULE,
-    //     },
-    //   ],
-    // });
-    //
-    // // Grant the backend pods access to S3
-    // const backendSA = cluster.addServiceAccount('BackendSA', {
-    //   name: 'hopper-gen-api',
-    //   namespace: 'hopper-gen',
-    // });
-    // galleryBucket.grantReadWrite(backendSA);
-    //
-    // // Install AWS Load Balancer Controller (creates ALBs from k8s Ingress resources)
-    // cluster.addHelmChart('AwsLbController', {
-    //   chart: 'aws-load-balancer-controller',
-    //   repository: 'https://aws.github.io/eks-charts',
-    //   namespace: 'kube-system',
-    //   values: {
-    //     clusterName: cluster.clusterName,
-    //     serviceAccount: { create: false, name: 'aws-load-balancer-controller' },
-    //   },
-    // });
+    // Start with the smallest practical footprint:
+    // - 1 CPU node for system workloads
+    // - GPU node group capped at 1 node and scaled down to 0 by default
+    // Backend replica count stays at 1 in the Deployment manifest.
+
+    const clusterName = process.env.EKS_CLUSTER_NAME ?? "hopper-gen-eks";
+
+    const cluster = new eks.Cluster(this, "HopperGenCluster", {
+      clusterName,
+      version: eks.KubernetesVersion.V1_31,
+      defaultCapacity: 0,
+      kubectlLayer: new KubectlV31Layer(this, "KubectlLayer"),
+    });
+
+    cluster.addNodegroupCapacity("CpuNodes", {
+      instanceTypes: [new ec2.InstanceType("t3.medium")],
+      minSize: 1,
+      maxSize: 1,
+      desiredSize: 1,
+      diskSize: 50,
+      labels: { workload: "general" },
+    });
+
+    cluster.addNodegroupCapacity("GpuNodes", {
+      instanceTypes: [new ec2.InstanceType("g5.xlarge")],
+      minSize: 0,
+      maxSize: 1,
+      desiredSize: 0,
+      diskSize: 100,
+      labels: { workload: "gpu" },
+      taints: [
+        {
+          key: "nvidia.com/gpu",
+          value: "true",
+          effect: eks.TaintEffect.NO_SCHEDULE,
+        },
+      ],
+    });
+
+    const backendSA = cluster.addServiceAccount("BackendSA", {
+      name: "hopper-gen-api",
+      namespace: "hopper-gen",
+    });
+    galleryBucket.grantReadWrite(backendSA);
+
+    // Leave ALB controller out of the initial bring-up. The first milestone is
+    // proving the backend pod can start on a GPU node; ingress can come after.
 
     // =========================================================================
     // Outputs
@@ -127,6 +120,11 @@ export class HopperGenStack extends cdk.Stack {
     new cdk.CfnOutput(this, "WebRepoUri", {
       value: webRepo.repositoryUri,
       description: "ECR repo for frontend web container",
+    });
+
+    new cdk.CfnOutput(this, "EksClusterName", {
+      value: cluster.clusterName,
+      description: "EKS cluster name",
     });
   }
 }
