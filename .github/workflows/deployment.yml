@@ -8,7 +8,7 @@ on:
 
 env:
   AWS_REGION: us-east-1
-  EKS_CLUSTER_NAME: REPLACE_ME_EKS_CLUSTER_NAME
+  EKS_CLUSTER_NAME: hopper-gen-eks
   ECR_FRONTEND_URI: 265058000489.dkr.ecr.us-east-1.amazonaws.com/hopper-gen-fe
   ECR_BACKEND_URI: 265058000489.dkr.ecr.us-east-1.amazonaws.com/hopper-gen-api
 
