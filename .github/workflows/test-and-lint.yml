@@ -1,0 +1,24 @@
+name: Test And Lint
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install frontend deps
+        working-directory: k8s-deployment/frontend
+        run: bun install --frozen-lockfile
+
+      - name: Run tests
+        working-directory: k8s-deployment/frontend
+        run: bun test

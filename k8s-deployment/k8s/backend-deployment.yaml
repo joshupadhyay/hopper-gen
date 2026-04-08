@@ -23,6 +23,7 @@ spec:
         app: hopper-gen
         component: backend
     spec:
+      serviceAccountName: hopper-gen-api
       # Schedule this pod ONLY on GPU nodes
       nodeSelector:
         workload: gpu
