@@ -54,6 +54,14 @@ PyTorch needs CUDA runtime libraries to use the GPU. A plain Python image would 
 
 Docker layer caching. If dependencies do not change, Docker can reuse the install layer and avoid reinstalling packages when only application code changes.
 
+### What does `docker buildx --load` do?
+
+`--load` imports the built image into your local Docker image store so you can immediately run it with `docker run` or see it in `docker images`.
+
+- Use `--load` for local testing
+- Use `--push` when publishing directly to ECR
+- On Apple Silicon, combine `buildx`, `--platform linux/amd64`, and `--load` when you want to locally test the same architecture you plan to deploy
+
 ### Model-weight strategy
 
 - Bake stable base weights into the image for faster startup
