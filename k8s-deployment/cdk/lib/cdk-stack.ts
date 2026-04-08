@@ -60,8 +60,11 @@ export class HopperGenStack extends cdk.Stack {
     // - 1 CPU node for system workloads
     // - GPU node group capped at 1 node and scaled down to 0 by default
     // Backend replica count stays at 1 in the Deployment manifest.
+
+    const clusterName = process.env.EKS_CLUSTER_NAME ?? "hopper-gen-eks";
+
     const cluster = new eks.Cluster(this, "HopperGenCluster", {
-      clusterName: "hopper-gen",
+      clusterName,
       version: eks.KubernetesVersion.V1_31,
       defaultCapacity: 0,
       kubectlLayer: new KubectlV31Layer(this, "KubectlLayer"),
