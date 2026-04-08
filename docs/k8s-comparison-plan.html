@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hopper Studio — Modal vs EKS Comparison Plan</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --fg: #1c1917;
+    --muted: #78716c;
+    --accent: #7c3aed;
+    --modal-color: #6d28d9;
+    --eks-color: #c2410c;
+    --teal: #0d9488;
+    --border: #e7e5e4;
+    --card-bg: #ffffff;
+    --code-bg: #f5f5f4;
+    --highlight: #fef3c7;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.7;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  h1 { font-size: 2.2rem; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
+  h2 { font-size: 1.5rem; margin: 3rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--border); letter-spacing: -0.01em; }
+  h3 { font-size: 1.15rem; margin: 2rem 0 0.75rem; }
+  h4 { font-size: 1rem; margin: 1.5rem 0 0.5rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-family: system-ui, sans-serif; font-size: 0.8rem; }
+
+  p { margin-bottom: 1rem; }
+  .subtitle { color: var(--muted); font-size: 1.1rem; margin-bottom: 2rem; font-style: italic; }
+  .byline { font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--muted); margin-bottom: 3rem; }
+
+  a { color: var(--accent); }
+
+  code {
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.88em;
+    background: var(--code-bg);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+  }
+
+  pre {
+    background: #1c1917;
+    color: #e7e5e4;
+    padding: 1.25rem 1.5rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 1rem 0 1.5rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin: 1rem 0 1.5rem;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1rem 0 1.5rem;
+  }
+  @media (max-width: 640px) { .card-grid { grid-template-columns: 1fr; } }
+
+  .card-modal { border-left: 4px solid var(--modal-color); }
+  .card-eks { border-left: 4px solid var(--eks-color); }
+  .card-fde { border-left: 4px solid var(--accent); background: #faf5ff; }
+  .card-cost { border-left: 4px solid var(--teal); }
+
+  .card h3 { margin-top: 0; }
+  .card-label {
+    font-family: system-ui, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.5rem;
+  }
+  .modal-label { color: var(--modal-color); }
+  .eks-label { color: var(--eks-color); }
+  .fde-label { color: var(--accent); }
+  .teal-label { color: var(--teal); }
+
+  ul, ol { margin: 0.5rem 0 1rem 1.5rem; }
+  li { margin-bottom: 0.4rem; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0 1.5rem;
+    font-family: system-ui, sans-serif;
+    font-size: 0.9rem;
+  }
+  th, td { padding: 0.6rem 0.8rem; text-align: left; border-bottom: 1px solid var(--border); }
+  th { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+  .highlight-row { background: var(--highlight); }
+
+  .phase {
+    display: flex;
+    gap: 1rem;
+    margin: 1rem 0;
+    padding: 1.25rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .phase-num {
+    font-family: system-ui, sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    min-width: 2.5rem;
+  }
+  .phase-body h3 { margin-top: 0; }
+  .phase-body .est {
+    font-family: system-ui, sans-serif;
+    font-size: 0.8rem;
+    color: var(--muted);
+    display: inline-block;
+    background: var(--code-bg);
+    padding: 0.15em 0.5em;
+    border-radius: 4px;
+    margin-left: 0.5rem;
+  }
+
+  .arch-diagram {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 2rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+  }
+
+  .fde-callout {
+    background: #faf5ff;
+    border: 1px solid #e9d5ff;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1rem 0;
+    font-size: 0.95rem;
+  }
+  .fde-callout::before {
+    content: "FDE Angle → ";
+    font-family: system-ui, sans-serif;
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 0.85rem;
+  }
+
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0 1.5rem;
+  }
+  .metric-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .metric-val {
+    font-family: system-ui, sans-serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .metric-label {
+    font-family: system-ui, sans-serif;
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 0.25rem;
+  }
+
+  .toc {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin: 2rem 0;
+  }
+  .toc h4 { margin-top: 0; }
+  .toc ol { margin-bottom: 0; }
+  .toc a { text-decoration: none; font-family: system-ui, sans-serif; font-size: 0.95rem; }
+  .toc a:hover { text-decoration: underline; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 3rem 0; }
+
+  .tag {
+    display: inline-block;
+    font-family: system-ui, sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.2em 0.6em;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 0.3rem;
+  }
+  .tag-modal { background: #ede9fe; color: var(--modal-color); }
+  .tag-eks { background: #ffedd5; color: var(--eks-color); }
+  .tag-both { background: #e0f2fe; color: #0369a1; }
+</style>
+</head>
+<body>
+
+<h1>Hopper Studio: Modal vs Kubernetes</h1>
+<p class="subtitle">A side-by-side deployment of GPU inference infrastructure — and why it matters for the FDE role.</p>
+<p class="byline">Josh · HDR Research · April 2026</p>
+
+<div class="toc">
+  <h4>Contents</h4>
+  <ol>
+    <li><a href="#thesis">Thesis & FDE Framing</a></li>
+    <li><a href="#architecture">Architecture Comparison</a></li>
+    <li><a href="#eks-detail">EKS Deep Dive</a></li>
+    <li><a href="#implementation">Implementation Plan</a></li>
+    <li><a href="#telemetry">Telemetry & Cost Analysis</a></li>
+    <li><a href="#load-testing">Load Testing</a></li>
+    <li><a href="#comparison">Final Comparison Matrix</a></li>
+    <li><a href="#firecracker">Appendix: Firecracker & the GPU Snapshot Gap</a></li>
+  </ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="thesis">1. Thesis & FDE Framing</h2>
+
+<p>
+  The premise is simple: take a real GPU workload — a fine-tuned SDXL LoRA model that generates paintings
+  in Edward Hopper's style — and deploy it two ways. Once on <strong>Modal</strong> (the way it already works),
+  and once on <strong>AWS EKS</strong> (the way most enterprises do it today). Then measure everything.
+</p>
+
+<div class="card card-fde">
+  <p class="card-label fde-label">Why this matters for the FDE role</p>
+  <p>
+    Modal's Forward Deployed Engineers work with customers migrating <em>from</em> Kubernetes to Modal.
+    This project gives me first-hand experience with <strong>both sides of that conversation:</strong>
+  </p>
+  <ul>
+    <li><strong>I've felt the EKS pain.</strong> I can speak credibly about GPU node provisioning, cold start management, NVIDIA plugin wrangling, and Terraform/Helm complexity because I built it myself.</li>
+    <li><strong>I've measured the Modal advantage.</strong> Not from a slide deck — from wall-clock numbers on the same workload, same GPU, same model.</li>
+    <li><strong>I can articulate the migration path.</strong> "Here's what you're doing today in 400 lines of Terraform. Here's the same thing in 30 lines of Modal Python." That's the FDE pitch, and I have the receipts.</li>
+  </ul>
+</div>
+
+<div class="metric-grid">
+  <div class="metric-card">
+    <div class="metric-val">~30</div>
+    <div class="metric-label">Lines to deploy (Modal)</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">~400+</div>
+    <div class="metric-label">Lines to deploy (EKS)</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">1</div>
+    <div class="metric-label">Command to ship (Modal)</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">6+</div>
+    <div class="metric-label">Tools to ship (EKS)</div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="architecture">2. Architecture Comparison</h2>
+
+<div class="card-grid">
+  <div class="card card-modal">
+    <p class="card-label modal-label">Modal (Current)</p>
+    <h3>What exists today</h3>
+    <ul>
+      <li><strong>Frontend:</strong> Next.js 15 on Vercel</li>
+      <li><strong>Inference:</strong> <code>HopperWebGenerator</code> class on Modal</li>
+      <li><strong>GPU:</strong> A10G with 5-min scaledown</li>
+      <li><strong>Cold start:</strong> GPU memory snapshots + warm-up inference</li>
+      <li><strong>Weights:</strong> Baked into Modal Volume</li>
+      <li><strong>Deploy:</strong> <code>modal deploy scripts/web_api.py</code></li>
+    </ul>
+    <p style="margin-top:1rem;margin-bottom:0;">
+      <strong>Total infra config:</strong> ~80 lines of Python (web_api.py + class_generate.py). No YAML. No Terraform. No Helm.
+    </p>
+  </div>
+  <div class="card card-eks">
+    <p class="card-label eks-label">AWS EKS (Proposed)</p>
+    <h3>What we'll build</h3>
+    <ul>
+      <li><strong>Frontend:</strong> Containerized Node.js on EKS</li>
+      <li><strong>Inference:</strong> Containerized FastAPI + diffusers on GPU node</li>
+      <li><strong>GPU:</strong> g5.xlarge (1× A10G) via Karpenter</li>
+      <li><strong>Cold start:</strong> Pull weights from S3 → PV cache on EBS</li>
+      <li><strong>Weights:</strong> S3 bucket + EBS PersistentVolume</li>
+      <li><strong>Deploy:</strong> Terraform + Helm + kubectl + ECR + ALB Controller</li>
+    </ul>
+    <p style="margin-top:1rem;margin-bottom:0;">
+      <strong>Total infra config:</strong> ~400+ lines across Terraform, Helm values, Dockerfiles, K8s manifests, and IAM policies.
+    </p>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="eks-detail">3. EKS Deep Dive</h2>
+
+<p>
+  This section breaks down every component in the EKS deployment — what it is, why it's needed, and what it
+  replaces from the Modal side.
+</p>
+
+<h3>3.1 The Inference Pod (the hard part)</h3>
+
+<div class="card card-eks">
+  <p class="card-label eks-label">Inference Service</p>
+  <p>
+    This is the GPU workload — equivalent to Modal's <code>HopperWebGenerator</code> class. On EKS, it's a
+    Kubernetes <strong>Deployment</strong> running a container with the full inference stack.
+  </p>
+
+  <h4>What's inside the container</h4>
+  <ul>
+    <li><strong>Base image:</strong> <code>nvidia/cuda:12.1-runtime-ubuntu22.04</code></li>
+    <li><strong>Python deps:</strong> torch, diffusers, transformers, peft, accelerate, safetensors</li>
+    <li><strong>App server:</strong> FastAPI + uvicorn exposing <code>POST /generate</code></li>
+    <li><strong>Startup sequence:</strong>
+      <ol>
+        <li>Check PV cache for model weights → if missing, pull from S3</li>
+        <li>Load SDXL base model (fp16) + fuse LoRA adapter</li>
+        <li>Move pipeline to GPU, apply <code>channels_last</code> memory format</li>
+        <li>Run one warm-up inference (primes CUDA kernels)</li>
+        <li>Mark readiness probe as healthy</li>
+      </ol>
+    </li>
+  </ul>
+
+  <h4>K8s resource spec</h4>
+  <pre><code>resources:
+  requests:
+    nvidia.com/gpu: 1
+    memory: "16Gi"
+    cpu: "4"
+  limits:
+    nvidia.com/gpu: 1
+    memory: "24Gi"</code></pre>
+
+  <h4>Why this is painful</h4>
+  <ul>
+    <li><strong>Image size:</strong> ~12-15 GB with CUDA + PyTorch + model deps. ECR pull time is real.</li>
+    <li><strong>Startup time:</strong> Model loading + S3 pull + CUDA init = 60-90s cold start (vs Modal's ~28s with snapshots).</li>
+    <li><strong>GPU scheduling:</strong> Requires the <code>nvidia-device-plugin</code> DaemonSet. If the node doesn't have it, the pod hangs in Pending forever with no useful error.</li>
+    <li><strong>No snapshot equivalent:</strong> K8s has no concept of GPU memory snapshots. Every cold start pays the full model-load cost.</li>
+  </ul>
+</div>
+
+<div class="fde-callout">
+  This is the #1 pain point you'd discuss with customers. "How long does your GPU pod take to cold start?" 
+  is the question that opens the Modal conversation. The snapshot story is Modal's killer feature for 
+  inference workloads.
+</div>
+
+<h3>3.2 ALB + Ingress (the front door)</h3>
+
+<div class="card">
+  <p>
+    <strong>Why not just use a K8s Service?</strong> K8s Services (ClusterIP, NodePort) only handle 
+    internal routing. To expose your app to the internet with TLS, path-based routing, and health checks, 
+    you need an <strong>Ingress</strong> resource backed by the 
+    <strong>AWS Load Balancer Controller</strong>, which provisions an ALB.
+  </p>
+  <p>The ALB handles:</p>
+  <ul>
+    <li><strong>TLS termination</strong> — HTTPS with an ACM certificate</li>
+    <li><strong>Path routing</strong> — <code>/</code> → frontend service, <code>/api/*</code> → inference service</li>
+    <li><strong>Health checks</strong> — routes traffic only to healthy pods</li>
+    <li><strong>Sticky sessions</strong> — optional, for long-running generation requests</li>
+  </ul>
+  <p>
+    <strong>On Modal:</strong> All of this is automatic. <code>@modal.web_endpoint()</code> gives you a public 
+    HTTPS URL with TLS, routing, and health checks. Zero config.
+  </p>
+</div>
+
+<h3>3.3 GPU Node Provisioning (Karpenter)</h3>
+
+<div class="card">
+  <p>
+    EKS doesn't come with GPU nodes. You need a <strong>node group</strong> or <strong>Karpenter</strong> 
+    (the modern approach) to provision <code>g5.xlarge</code> instances when GPU pods are scheduled.
+  </p>
+
+  <h4>Karpenter NodePool spec</h4>
+  <pre><code>apiVersion: karpenter.sh/v1beta1
+kind: NodePool
+metadata:
+  name: gpu-inference
+spec:
+  template:
+    spec:
+      requirements:
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["g5.xlarge", "g5.2xlarge"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand", "spot"]
+      taints:
+        - key: nvidia.com/gpu
+          effect: NoSchedule
+  limits:
+    cpu: "32"
+    nvidia.com/gpu: "4"
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 5m</code></pre>
+
+  <p>
+    <strong>On Modal:</strong> You write <code>gpu="A10G"</code> in a decorator. Modal handles instance 
+    procurement, driver installation, device plugin, and scaling. The Karpenter spec above is just to 
+    achieve "give me a GPU when I need one and take it away after 5 minutes idle" — exactly what Modal 
+    does by default.
+  </p>
+</div>
+
+<h3>3.4 Model Weights Storage</h3>
+
+<div class="card">
+  <table>
+    <tr>
+      <th>Concern</th>
+      <th><span class="tag tag-modal">Modal</span></th>
+      <th><span class="tag tag-eks">EKS</span></th>
+    </tr>
+    <tr>
+      <td>Where weights live</td>
+      <td>Modal Volume (managed)</td>
+      <td>S3 bucket</td>
+    </tr>
+    <tr>
+      <td>How inference loads them</td>
+      <td>Baked into GPU snapshot</td>
+      <td>Pull from S3 → cache on EBS PersistentVolume</td>
+    </tr>
+    <tr>
+      <td>Cold start cost</td>
+      <td>~0s (snapshot restore)</td>
+      <td>30-60s (S3 download + model load)</td>
+    </tr>
+    <tr>
+      <td>Version management</td>
+      <td>Volume snapshots / re-deploy</td>
+      <td>S3 versioning + PV lifecycle</td>
+    </tr>
+    <tr>
+      <td>Cost</td>
+      <td>Included in Modal pricing</td>
+      <td>S3 storage + EBS volume + data transfer</td>
+    </tr>
+  </table>
+
+  <h4>PersistentVolume Strategy</h4>
+  <p>
+    The inference pod mounts an EBS-backed PV at <code>/model-cache</code>. On first boot, it downloads 
+    weights from S3. On subsequent restarts (same node), the PV is already populated — skipping the S3 pull. 
+    This is the closest K8s equivalent to Modal's volume mounts, but it's node-affine (the PV is tied to an 
+    AZ), so scaling across AZs means duplicate downloads.
+  </p>
+</div>
+
+<h3>3.5 ECR (Container Registry)</h3>
+
+<div class="card">
+  <p>
+    Both the frontend and inference containers are stored in <strong>ECR</strong> (Elastic Container Registry). 
+    CI pushes new images on merge → EKS pulls them on deploy.
+  </p>
+  <ul>
+    <li><strong>Frontend image:</strong> ~200 MB (Node.js + built Next.js app)</li>
+    <li><strong>Inference image:</strong> ~12-15 GB (CUDA + PyTorch + diffusers). This is the pain point — 
+    pulling 15 GB on every new node is slow. Solutions: pre-baked AMIs, or ECR pull-through cache.</li>
+  </ul>
+  <p>
+    <strong>On Modal:</strong> There's no container registry. Modal builds the image from your <code>modal.Image</code> 
+    definition and caches layers internally. Image pull is a non-issue.
+  </p>
+</div>
+
+<h3>3.6 The Infrastructure Gap: Firecracker & GPU Snapshots</h3>
+
+<div class="card card-modal">
+  <p class="card-label modal-label">Why Modal's advantage isn't just developer experience</p>
+  <p>
+    A natural question when comparing Modal to EKS: <em>"Can't we just run Firecracker on Kubernetes 
+    and get the same fast cold starts?"</em> The short answer is no — and understanding why reveals 
+    something important about Modal's technical moat.
+  </p>
+
+  <h4>What Firecracker is</h4>
+  <p>
+    <a href="https://firecracker-microvm.github.io/">Firecracker</a> is AWS's open-source microVM 
+    hypervisor — lightweight VMs that boot in ~125ms. It powers Lambda and Fargate under the hood, 
+    and it's part of Modal's own sandboxing infrastructure. The key properties: minimal device model, 
+    fast boot, strong isolation between tenants.
+  </p>
+
+  <h4>Why it doesn't work with K8s + GPUs</h4>
+  <ul>
+    <li><strong>No CRI implementation.</strong> Kubernetes expects an OCI-compliant container runtime 
+    (containerd, CRI-O). Firecracker doesn't speak OCI — it runs microVMs, not containers. There's 
+    no Container Runtime Interface bridge.</li>
+    <li><strong>No GPU passthrough.</strong> Firecracker's device model is intentionally minimal. It 
+    was designed for Lambda-style CPU workloads. There's no VFIO/GPU passthrough support, which means 
+    no NVIDIA GPU access — a non-starter for inference.</li>
+    <li><strong>Kata Containers is the closest bridge</strong> — it runs OCI containers inside 
+    lightweight VMs: <code>K8s → containerd → Kata → Firecracker → container</code>. But Kata's 
+    Firecracker backend has spotty GPU support, has been less maintained recently, and the project 
+    has shifted toward Cloud Hypervisor (Intel's alternative) as the preferred VMM.</li>
+  </ul>
+
+  <h4>The real gap: GPU memory snapshots</h4>
+  <p>
+    Even if Firecracker supported GPUs, the cold start advantage wouldn't follow. Modal's killer 
+    feature isn't just "fast VM boot" — it's <strong>GPU memory snapshots</strong>: capturing the 
+    entire state of a loaded model (CUDA context, GPU memory, fused LoRA weights) and restoring it 
+    on a fresh container in seconds.
+  </p>
+  <p>
+    This primitive doesn't exist anywhere in the Kubernetes ecosystem:
+  </p>
+  <table>
+    <tr>
+      <th>Capability</th>
+      <th><span class="tag tag-modal">Modal</span></th>
+      <th><span class="tag tag-eks">EKS / K8s</span></th>
+    </tr>
+    <tr>
+      <td>Container isolation</td>
+      <td>Firecracker microVMs</td>
+      <td>cgroups + namespaces (or Kata VMs)</td>
+    </tr>
+    <tr>
+      <td>Boot time</td>
+      <td>~125ms (microVM)</td>
+      <td>~1-2s (container) + node provision if needed</td>
+    </tr>
+    <tr>
+      <td>GPU memory snapshot</td>
+      <td>Yes — restore a fully loaded model in ~5s</td>
+      <td>Does not exist. Full model load every time (~30-60s)</td>
+    </tr>
+    <tr>
+      <td>CPU memory snapshot (CRIU-style)</td>
+      <td>Yes — built into the platform</td>
+      <td>Experimental (Kubernetes checkpoint/restore API, alpha since 1.25)</td>
+    </tr>
+    <tr>
+      <td>Net cold start (inference)</td>
+      <td>~28s (snapshot restore + first request)</td>
+      <td>~60-120s (node + pull + full model load)</td>
+    </tr>
+  </table>
+
+  <p>
+    K8s 1.25+ added <em>experimental</em> container checkpointing via CRIU (Checkpoint/Restore In 
+    Userspace), but it's CPU-only, alpha-quality, and requires <code>containerd 2.0+</code> with 
+    specific configuration. GPU state is not captured. There's no roadmap for GPU checkpoint/restore 
+    in the K8s ecosystem.
+  </p>
+</div>
+
+<div class="fde-callout">
+  This is the deepest technical point in the FDE conversation. When a customer says "we'll just 
+  optimize our K8s cold starts," the honest answer is: <em>you can optimize image pull, you can 
+  pre-pull to nodes, you can cache weights on PVs — but you cannot snapshot GPU memory. That's a 
+  platform-level primitive that Modal built and Kubernetes doesn't have.</em> The 28s vs 90s cold 
+  start gap isn't a configuration problem — it's an infrastructure gap.
+</div>
+
+<!-- ============================================================ -->
+<h2 id="implementation">4. Implementation Plan</h2>
+
+<div class="phase">
+  <div class="phase-num">1</div>
+  <div class="phase-body">
+    <h3>Containerize the inference backend <span class="est">2-3 days</span></h3>
+    <ul>
+      <li>Extract <code>class_generate.py</code> logic into a standalone FastAPI app</li>
+      <li>Write Dockerfile with CUDA base, Python deps, and health check endpoint</li>
+      <li>Add S3 weight-loading with PV cache fallback</li>
+      <li>Verify locally with <code>docker run --gpus all</code></li>
+      <li>Push to ECR</li>
+    </ul>
+    <p><strong>Deliverable:</strong> Working inference container that matches Modal's output quality and latency (warm).</p>
+  </div>
+</div>
+
+<div class="phase">
+  <div class="phase-num">2</div>
+  <div class="phase-body">
+    <h3>Containerize the frontend <span class="est">1 day</span></h3>
+    <ul>
+      <li>Dockerfile for Next.js standalone build</li>
+      <li>Environment variable for backend URL (Modal endpoint vs K8s service)</li>
+      <li>Backend toggle: <code>INFERENCE_BACKEND=modal|k8s</code></li>
+      <li>Push to ECR</li>
+    </ul>
+    <p><strong>Deliverable:</strong> Frontend that can target either backend via env var.</p>
+  </div>
+</div>
+
+<div class="phase">
+  <div class="phase-num">3</div>
+  <div class="phase-body">
+    <h3>Terraform the EKS cluster <span class="est">2-3 days</span></h3>
+    <ul>
+      <li>VPC + subnets (public + private)</li>
+      <li>EKS cluster with managed node group (CPU) + Karpenter for GPU nodes</li>
+      <li>NVIDIA device plugin DaemonSet</li>
+      <li>AWS Load Balancer Controller</li>
+      <li>S3 bucket + IAM role for S3 access (IRSA)</li>
+      <li>ECR repositories</li>
+      <li>EBS CSI driver for PersistentVolumes</li>
+    </ul>
+    <p><strong>Deliverable:</strong> <code>terraform apply</code> → working EKS cluster with GPU support.</p>
+  </div>
+</div>
+
+<div class="phase">
+  <div class="phase-num">4</div>
+  <div class="phase-body">
+    <h3>Helm chart + deploy <span class="est">1-2 days</span></h3>
+    <ul>
+      <li>Helm chart with: frontend Deployment + Service, inference Deployment + Service, Ingress, PVC, HPA</li>
+      <li>ConfigMaps for inference config (model ID, steps, guidance scale)</li>
+      <li>Secrets for any API keys</li>
+      <li><code>helm install hopper-studio ./chart</code></li>
+    </ul>
+    <p><strong>Deliverable:</strong> Full stack running on EKS, accessible via ALB URL.</p>
+  </div>
+</div>
+
+<div class="phase">
+  <div class="phase-num">5</div>
+  <div class="phase-body">
+    <h3>Telemetry + Observability <span class="est">2 days</span></h3>
+    <ul>
+      <li>OpenTelemetry SDK in both inference backends (Modal + FastAPI)</li>
+      <li>Grafana Cloud for dashboards (or self-hosted on EKS)</li>
+      <li>Key metrics: cold start, warm latency, GPU utilization, error rate, cost per request</li>
+      <li>Identical instrumentation so the comparison is apples-to-apples</li>
+    </ul>
+    <p><strong>Deliverable:</strong> Side-by-side Grafana dashboard.</p>
+  </div>
+</div>
+
+<div class="phase">
+  <div class="phase-num">6</div>
+  <div class="phase-body">
+    <h3>Load testing + comparison report <span class="est">2 days</span></h3>
+    <ul>
+      <li>Load test both deployments with identical traffic patterns</li>
+      <li>Measure: p50/p95/p99 latency, cold start frequency, scale-up time, cost</li>
+      <li>Write up the comparison with charts</li>
+    </ul>
+    <p><strong>Deliverable:</strong> The artifact — a publishable comparison report with numbers.</p>
+  </div>
+</div>
+
+<div class="fde-callout">
+  Total estimated effort: <strong>10-14 days</strong>. The EKS side is 80% of the work — and that's the 
+  point. An FDE needs to articulate not just "Modal is easier" but <em>specifically which steps disappear 
+  and why that matters</em> for engineering velocity and cost.
+</div>
+
+<!-- ============================================================ -->
+<h2 id="telemetry">5. Telemetry & Cost Analysis</h2>
+
+<h3>5.1 Instrumentation with OpenTelemetry</h3>
+
+<p>
+  Both backends get identical OTel instrumentation so we can make apples-to-apples comparisons. The 
+  key is instrumenting the <em>same semantic spans</em> in both codebases.
+</p>
+
+<div class="card">
+  <h4>Spans to capture</h4>
+  <table>
+    <tr>
+      <th>Span Name</th>
+      <th>What it measures</th>
+      <th>Why it matters</th>
+    </tr>
+    <tr>
+      <td><code>container.cold_start</code></td>
+      <td>Time from container start → ready to serve</td>
+      <td>The #1 metric for the comparison</td>
+    </tr>
+    <tr>
+      <td><code>model.load</code></td>
+      <td>Loading base model + LoRA weights into GPU memory</td>
+      <td>Shows Modal snapshot advantage</td>
+    </tr>
+    <tr>
+      <td><code>weights.fetch</code></td>
+      <td>S3 download time (EKS) or volume mount time (Modal)</td>
+      <td>Storage architecture difference</td>
+    </tr>
+    <tr>
+      <td><code>inference.generate</code></td>
+      <td>Actual image generation (should be ~equal)</td>
+      <td>Baseline — proves same GPU, same work</td>
+    </tr>
+    <tr>
+      <td><code>request.e2e</code></td>
+      <td>Full request from HTTP receive → response sent</td>
+      <td>User-facing latency</td>
+    </tr>
+  </table>
+</div>
+
+<h4>OTel setup — FastAPI (EKS side)</h4>
+<pre><code>from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+provider = TracerProvider()
+provider.add_span_processor(
+    BatchSpanProcessor(OTLPSpanExporter(endpoint="tempo:4317"))
+)
+trace.set_tracer_provider(provider)
+
+FastAPIInstrumentor.instrument_app(app)
+tracer = trace.get_tracer("hopper.inference")</code></pre>
+
+<h4>OTel setup — Modal side</h4>
+<pre><code>from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+
+# Modal containers can export to the same Grafana Cloud endpoint
+provider = TracerProvider()
+provider.add_span_processor(
+    BatchSpanProcessor(OTLPSpanExporter(
+        endpoint="https://otlp-gateway.grafana.net:443",
+        headers={"Authorization": "Basic ..."}
+    ))
+)
+trace.set_tracer_provider(provider)
+tracer = trace.get_tracer("hopper.inference")</code></pre>
+
+<h3>5.2 Grafana Dashboard</h3>
+
+<div class="card">
+  <p>A single Grafana dashboard with two data sources (Modal traces + EKS traces), showing:</p>
+  <ul>
+    <li><strong>Cold Start Timeline</strong> — time-series of <code>container.cold_start</code> durations, overlaid</li>
+    <li><strong>Latency Distribution</strong> — histogram of <code>inference.generate</code> p50/p95/p99</li>
+    <li><strong>GPU Utilization</strong> — from DCGM exporter (EKS) vs Modal's built-in metrics</li>
+    <li><strong>Scale Events</strong> — when pods/containers scaled up/down, and how long it took</li>
+    <li><strong>Error Rate</strong> — OOM kills, timeouts, CUDA errors</li>
+    <li><strong>Cost per Request</strong> — computed metric (see below)</li>
+  </ul>
+</div>
+
+<h3>5.3 Cost Model</h3>
+
+<div class="card card-cost">
+  <p class="card-label teal-label">Cost comparison framework</p>
+  <table>
+    <tr>
+      <th>Cost Component</th>
+      <th><span class="tag tag-modal">Modal</span></th>
+      <th><span class="tag tag-eks">EKS</span></th>
+    </tr>
+    <tr>
+      <td>GPU compute</td>
+      <td>Per-second billing<br><small>~$0.000322/sec (A10G)</small></td>
+      <td>Per-hour billing (g5.xlarge)<br><small>$1.006/hr on-demand, ~$0.40/hr spot</small></td>
+    </tr>
+    <tr>
+      <td>Idle cost</td>
+      <td>$0 (scales to zero)</td>
+      <td>$0 if Karpenter consolidates, but node spin-up adds latency</td>
+    </tr>
+    <tr>
+      <td>Storage</td>
+      <td>Modal Volume (included)</td>
+      <td>S3 (~$0.023/GB/mo) + EBS PV (~$0.08/GB/mo)</td>
+    </tr>
+    <tr>
+      <td>Networking</td>
+      <td>Included</td>
+      <td>ALB ($0.0225/hr + LCU) + NAT Gateway + data transfer</td>
+    </tr>
+    <tr>
+      <td>Control plane</td>
+      <td>Included</td>
+      <td>EKS: $0.10/hr ($73/mo) + EC2 for CPU nodes</td>
+    </tr>
+    <tr>
+      <td>Observability</td>
+      <td>Built-in dashboard</td>
+      <td>Grafana Cloud or self-hosted (Prometheus/Grafana on EKS)</td>
+    </tr>
+    <tr class="highlight-row">
+      <td><strong>Est. monthly (low traffic)</strong></td>
+      <td><strong>~$5-15</strong><br><small>Pay only for generations</small></td>
+      <td><strong>~$150-250</strong><br><small>Even with scale-to-zero</small></td>
+    </tr>
+    <tr class="highlight-row">
+      <td><strong>Est. per generation</strong></td>
+      <td><strong>~$0.006</strong><br><small>19s × $0.000322/s</small></td>
+      <td><strong>~$0.02-0.10</strong><br><small>Depends on utilization</small></td>
+    </tr>
+  </table>
+</div>
+
+<div class="fde-callout">
+  The cost story is where the FDE conversation gets real with engineering leaders. "Your GPU sits idle 22 
+  hours a day but you're paying for 24" vs "Modal bills you for the 19 seconds each image takes." 
+  For low-to-medium traffic inference, Modal's per-second billing is 10-20× cheaper. The EKS cost 
+  only becomes competitive at very high sustained utilization.
+</div>
+
+<!-- ============================================================ -->
+<h2 id="load-testing">6. Load Testing</h2>
+
+<p>
+  We need to stress-test both deployments under identical conditions to generate the comparison data. 
+  The goal isn't to break things — it's to characterize behavior under realistic and peak load.
+</p>
+
+<h3>6.1 Tools</h3>
+
+<div class="card-grid">
+  <div class="card">
+    <h3>k6 (primary)</h3>
+    <p>
+      <a href="https://k6.io">Grafana k6</a> — modern, scriptable load testing in JavaScript. 
+      Integrates natively with Grafana dashboards, outputs OTel-compatible metrics. 
+      Run locally or distributed via <code>k6-operator</code> on K8s.
+    </p>
+    <p><strong>Why k6:</strong> Same Grafana ecosystem as our telemetry stack. One dashboard for app metrics + load test results.</p>
+  </div>
+  <div class="card">
+    <h3>Bees with Machine Guns 🐝</h3>
+    <p>
+      <a href="https://github.com/newsapps/beeswithmachineguns">Classic distributed load testing</a> — 
+      spins up EC2 micro instances as "bees" that swarm your endpoint. Simple, brutal, good for 
+      peak burst tests.
+    </p>
+    <p><strong>Why Bees:</strong> Fun narrative for the write-up. "We released 50 bees on both endpoints and here's what happened."</p>
+  </div>
+</div>
+
+<h3>6.2 Test Scenarios</h3>
+
+<table>
+  <tr>
+    <th>Scenario</th>
+    <th>Pattern</th>
+    <th>What it tests</th>
+  </tr>
+  <tr>
+    <td><strong>Cold start</strong></td>
+    <td>1 request after 10 min idle</td>
+    <td>Full cold start path — node provision (EKS) vs container restore (Modal)</td>
+  </tr>
+  <tr>
+    <td><strong>Steady trickle</strong></td>
+    <td>1 req/min for 30 min</td>
+    <td>Keep-warm behavior, scaledown timing</td>
+  </tr>
+  <tr>
+    <td><strong>Burst</strong></td>
+    <td>10 concurrent requests</td>
+    <td>Autoscaling response time, queuing, GPU saturation</td>
+  </tr>
+  <tr>
+    <td><strong>Sustained load</strong></td>
+    <td>5 req/min for 1 hour</td>
+    <td>Steady-state latency, cost at utilization</td>
+  </tr>
+  <tr>
+    <td><strong>Spike after idle</strong></td>
+    <td>0 → 20 concurrent after 15 min idle</td>
+    <td>Worst case: cold cluster hit with burst</td>
+  </tr>
+</table>
+
+<h3>6.3 k6 Script</h3>
+
+<pre><code>import http from 'k6/http';
+import { check, sleep } from 'k6';
+import { Trend, Counter } from 'k6/metrics';
+
+const coldStart = new Trend('cold_start_duration');
+const generateLatency = new Trend('generate_latency');
+const errors = new Counter('generation_errors');
+
+const BASE_URL = __ENV.TARGET_URL; // modal or eks endpoint
+
+export const options = {
+  scenarios: {
+    cold_start: {
+      executor: 'shared-iterations',
+      vus: 1,
+      iterations: 1,
+      startTime: '0s',
+    },
+    steady_trickle: {
+      executor: 'constant-arrival-rate',
+      rate: 1,
+      timeUnit: '1m',
+      duration: '30m',
+      preAllocatedVUs: 2,
+      startTime: '5m',  // after cold start test
+    },
+    burst: {
+      executor: 'shared-iterations',
+      vus: 10,
+      iterations: 10,
+      startTime: '40m',
+    },
+  },
+};
+
+export default function () {
+  const payload = JSON.stringify({
+    prompt: 'A quiet diner at night, warm light through glass, '
+          + 'Edward Hopper style, dramatic shadows, muted palette',
+    num_steps: 30,
+  });
+
+  const start = Date.now();
+  const res = http.post(`${BASE_URL}/api/generate`, payload, {
+    headers: { 'Content-Type': 'application/json' },
+    timeout: '120s',
+  });
+  const elapsed = Date.now() - start;
+
+  generateLatency.add(elapsed);
+
+  const ok = check(res, {
+    'status is 200': (r) => r.status === 200,
+    'has image': (r) => r.json('image_url') !== undefined,
+  });
+
+  if (!ok) errors.add(1);
+}</code></pre>
+
+<h3>6.4 Bees with Machine Guns (burst test)</h3>
+
+<pre><code># Spin up 50 bees (t3.micro EC2 instances)
+bees up -s 50 -g us-east-1a -k my-keypair
+
+# Attack the EKS endpoint
+bees attack \
+  -n 200 \           # 200 total requests
+  -c 50 \            # 50 concurrent
+  -u https://hopper-eks.example.com/api/generate \
+  -T "application/json" \
+  -p payload.json
+
+# Attack the Modal endpoint (same params)
+bees attack \
+  -n 200 \
+  -c 50 \
+  -u https://hopper-web-api--generate.modal.run \
+  -T "application/json" \
+  -p payload.json
+
+# Teardown
+bees down</code></pre>
+
+<h3>6.5 Metrics to Capture</h3>
+
+<div class="metric-grid">
+  <div class="metric-card">
+    <div class="metric-val">p50</div>
+    <div class="metric-label">Median latency</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">p95</div>
+    <div class="metric-label">Tail latency</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">p99</div>
+    <div class="metric-label">Worst case</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">TTFG</div>
+    <div class="metric-label">Time to first generation (cold)</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">$/req</div>
+    <div class="metric-label">Cost per generation</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">T<sub>scale</sub></div>
+    <div class="metric-label">Time to scale 1→N</div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="comparison">7. Final Comparison Matrix</h2>
+
+<p>This is the deliverable — the table an FDE would walk a customer through.</p>
+
+<table>
+  <tr>
+    <th>Dimension</th>
+    <th><span class="tag tag-modal">Modal</span></th>
+    <th><span class="tag tag-eks">EKS</span></th>
+    <th>Winner</th>
+  </tr>
+  <tr>
+    <td>Cold start</td>
+    <td>~28s (GPU snapshot restore)</td>
+    <td>~60-120s (node provision + pull + load)</td>
+    <td><span class="tag tag-modal">Modal</span></td>
+  </tr>
+  <tr>
+    <td>Warm latency</td>
+    <td>~19.5s</td>
+    <td>~19.5s (same GPU, same work)</td>
+    <td><span class="tag tag-both">Tie</span></td>
+  </tr>
+  <tr>
+    <td>Scale to zero</td>
+    <td>Built-in (5 min default)</td>
+    <td>Karpenter consolidation + custom HPA</td>
+    <td><span class="tag tag-modal">Modal</span></td>
+  </tr>
+  <tr>
+    <td>Lines of infra config</td>
+    <td>~30 (Python)</td>
+    <td>~400+ (Terraform + Helm + YAML)</td>
+    <td><span class="tag tag-modal">Modal</span></td>
+  </tr>
+  <tr>
+    <td>Time to deploy (from zero)</td>
+    <td>~5 minutes</td>
+    <td>~2-4 hours (cluster + GPU nodes)</td>
+    <td><span class="tag tag-modal">Modal</span></td>
+  </tr>
+  <tr>
+    <td>Cost (low traffic)</td>
+    <td>~$5-15/mo</td>
+    <td>~$150-250/mo</td>
+    <td><span class="tag tag-modal">Modal</span></td>
+  </tr>
+  <tr>
+    <td>Cost (high sustained)</td>
+    <td>Per-second adds up</td>
+    <td>Reserved instances win at &gt;70% util</td>
+    <td><span class="tag tag-eks">EKS</span></td>
+  </tr>
+  <tr>
+    <td>Customization / escape hatches</td>
+    <td>Modal's abstractions</td>
+    <td>Full K8s flexibility</td>
+    <td><span class="tag tag-eks">EKS</span></td>
+  </tr>
+  <tr>
+    <td>Debugging / observability</td>
+    <td>Modal dashboard + logs</td>
+    <td>Full OTel + Grafana + kubectl</td>
+    <td><span class="tag tag-eks">EKS</span></td>
+  </tr>
+  <tr>
+    <td>Compliance / data residency</td>
+    <td>Modal's infra</td>
+    <td>Your VPC, your rules</td>
+    <td><span class="tag tag-eks">EKS</span></td>
+  </tr>
+</table>
+
+<div class="fde-callout">
+  The honest comparison matters. Modal wins decisively on developer experience, cold start, and 
+  cost-at-low-utilization. EKS wins on raw flexibility, compliance, and cost-at-saturation. An FDE who 
+  can articulate <em>both</em> sides — and help customers figure out where they sit on that spectrum — 
+  is far more credible than one who just says "Modal is better at everything."
+</div>
+
+<hr>
+
+<p style="text-align: center; color: var(--muted); font-family: system-ui, sans-serif; font-size: 0.85rem;">
+  Hopper Studio — Modal vs EKS Comparison Plan<br>
+  Built as an FDE application artifact · April 2026
+</p>
+
+</body>
+</html>

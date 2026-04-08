@@ -1,0 +1,19 @@
+# Frontend Service — internal load balancer
+#
+# Same concept as backend-service. Gives the frontend pods a stable name.
+# The ingress (ALB) routes to this service.
+#
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: hopper-gen
+spec:
+  type: ClusterIP
+  selector:
+    app: hopper-gen
+    component: frontend
+  ports:
+    - port: 3000
+      targetPort: 3000
+      protocol: TCP
