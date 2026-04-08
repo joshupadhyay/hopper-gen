@@ -89,3 +89,4 @@ kubectl apply -f k8s/
 |----------|---------|-------------|
 | `MODAL_GENERATE_URL` | — | Backend API URL (e.g. `http://backend-svc:8000/generate`) |
 | `MODAL_FILE_BASE_URL` | — | Backend files URL (e.g. `http://backend-svc:8000/files`) |
+# Trigger CDK deploy
