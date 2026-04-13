@@ -95,10 +95,17 @@ export class HopperGenStack extends cdk.Stack {
       ],
     });
 
+    const ns = cluster.addManifest("HopperGenNamespace", {
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: { name: "hopper-gen" },
+    });
+
     const backendSA = cluster.addServiceAccount("BackendSA", {
       name: "hopper-gen-api",
       namespace: "hopper-gen",
     });
+    backendSA.node.addDependency(ns);
     galleryBucket.grantReadWrite(backendSA);
 
     // Leave ALB controller out of the initial bring-up. The first milestone is
