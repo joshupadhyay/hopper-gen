@@ -3,7 +3,7 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import * as ecr from "aws-cdk-lib/aws-ecr";
 import * as eks from "aws-cdk-lib/aws-eks";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
-import { KubectlV31Layer } from "@aws-cdk/lambda-layer-kubectl-v31";
+import { KubectlV32Layer } from "@aws-cdk/lambda-layer-kubectl-v32";
 import { Construct } from "constructs";
 
 export class HopperGenStack extends cdk.Stack {
@@ -31,6 +31,8 @@ export class HopperGenStack extends cdk.Stack {
     // ECR — container registries (one per service)
     // This stores the images of the FE / BE, that EKS Pods run
     // =========================================================================
+
+    // stores the BE image
     const apiRepo = new ecr.Repository(this, "HopperGenApi", {
       repositoryName: "hopper-gen-api",
       removalPolicy: cdk.RemovalPolicy.DESTROY,
@@ -42,6 +44,7 @@ export class HopperGenStack extends cdk.Stack {
       ],
     });
 
+    // stores the FE, the web app image.
     const webRepo = new ecr.Repository(this, "HopperGenWeb", {
       repositoryName: "hopper-gen-fe",
       removalPolicy: cdk.RemovalPolicy.DESTROY,
@@ -61,13 +64,15 @@ export class HopperGenStack extends cdk.Stack {
     // - GPU node group capped at 1 node and scaled down to 0 by default
     // Backend replica count stays at 1 in the Deployment manifest.
 
+    // We can always edit this in CFN console manually, but I don't want this burning cash so default is 0!
+
     const clusterName = process.env.EKS_CLUSTER_NAME ?? "hopper-gen-eks";
 
     const cluster = new eks.Cluster(this, "HopperGenCluster", {
       clusterName,
-      version: eks.KubernetesVersion.V1_31,
+      version: eks.KubernetesVersion.V1_32, // 1.31 on extended support, upgrading now
       defaultCapacity: 0,
-      kubectlLayer: new KubectlV31Layer(this, "KubectlLayer"),
+      kubectlLayer: new KubectlV32Layer(this, "KubectlLayer"),
     });
 
     cluster.addNodegroupCapacity("CpuNodes", {
@@ -105,8 +110,8 @@ export class HopperGenStack extends cdk.Stack {
       name: "hopper-gen-api",
       namespace: "hopper-gen",
     });
-    backendSA.node.addDependency(ns);
-    galleryBucket.grantReadWrite(backendSA);
+    backendSA.node.addDependency(ns); // add dependency to ensure namespace before creating cluster (CFN failure)
+    galleryBucket.grantReadWrite(backendSA); // ensure s3 can serve static assets
 
     // Leave ALB controller out of the initial bring-up. The first milestone is
     // proving the backend pod can start on a GPU node; ingress can come after.
