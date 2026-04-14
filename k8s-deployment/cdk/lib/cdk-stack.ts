@@ -3,7 +3,7 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import * as ecr from "aws-cdk-lib/aws-ecr";
 import * as eks from "aws-cdk-lib/aws-eks";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
-import { KubectlV32Layer } from "@aws-cdk/lambda-layer-kubectl-v32";
+import { KubectlV33Layer } from "@aws-cdk/lambda-layer-kubectl-v33";
 import { Construct } from "constructs";
 
 export class HopperGenStack extends cdk.Stack {
@@ -70,9 +70,9 @@ export class HopperGenStack extends cdk.Stack {
 
     const cluster = new eks.Cluster(this, "HopperGenCluster", {
       clusterName,
-      version: eks.KubernetesVersion.V1_32, // 1.31 on extended support, upgrading now
+      version: eks.KubernetesVersion.V1_33,
       defaultCapacity: 0,
-      kubectlLayer: new KubectlV32Layer(this, "KubectlLayer"),
+      kubectlLayer: new KubectlV33Layer(this, "KubectlLayer"),
     });
 
     cluster.addNodegroupCapacity("CpuNodes", {
