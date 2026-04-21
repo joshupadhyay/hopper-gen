@@ -122,6 +122,8 @@ jobs:
         run: |
           docker buildx build \
             --platform linux/amd64 \
+            --cache-from type=gha,scope=backend \
+            --cache-to type=gha,scope=backend,mode=max \
             -t "$ECR_BACKEND_URI:$IMAGE_TAG" \
             -t "$ECR_BACKEND_URI:latest" \
             --push \
@@ -135,6 +137,8 @@ jobs:
         run: |
           docker buildx build \
             --platform linux/amd64 \
+            --cache-from type=gha,scope=frontend \
+            --cache-to type=gha,scope=frontend,mode=max \
             -t "$ECR_FRONTEND_URI:$IMAGE_TAG" \
             -t "$ECR_FRONTEND_URI:latest" \
             --push \
