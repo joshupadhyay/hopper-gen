@@ -27,7 +27,7 @@ spec:
         workload: general        # Schedule on CPU nodes, not GPU nodes
       containers:
         - name: web
-          image: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/hopper-gen-web:latest
+          image: ${ECR_FRONTEND_URI}:${IMAGE_TAG}
           ports:
             - containerPort: 3000
           env:

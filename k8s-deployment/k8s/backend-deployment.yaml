@@ -35,7 +35,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: api
-          image: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/hopper-gen-api:latest
+          image: ${ECR_BACKEND_URI}:${IMAGE_TAG}
           ports:
             - containerPort: 8000
           env:
