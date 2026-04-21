@@ -67,7 +67,6 @@ def save_lora_diffusers(peft_unet, save_path):
 )
 def train(run_name: str = "v6", num_epochs: int = 15, repeats: int = 3):
     import json
-    import math
     import random
     import torch
     from pathlib import Path

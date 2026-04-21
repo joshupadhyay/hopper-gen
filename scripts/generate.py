@@ -71,9 +71,8 @@ def generate(
     import io
     import torch
     from diffusers import StableDiffusionXLPipeline
-    from pathlib import Path
 
-    print(f"Loading SDXL pipeline...")
+    print("Loading SDXL pipeline...")
     pipeline = StableDiffusionXLPipeline.from_pretrained(
         MODEL_ID,
         torch_dtype=torch.float16,

@@ -89,7 +89,38 @@ async function ensureSchema() {
   await schemaPromise;
 }
 
-function mapGeneration(row: any): GenerationRecord {
+type GenerationRow = {
+  id: string;
+  client_run_id: string;
+  user_prompt: string;
+  full_prompt: string;
+  modal_path: string;
+  content_type: string;
+  width: number;
+  height: number;
+  status: string;
+  created_at: Date;
+};
+
+type ArtworkRow = {
+  id: string;
+  generation_id: string;
+  slug: string;
+  title: string;
+  attribution: string;
+  created_at: Date;
+  published_at: Date;
+  modal_path: string;
+  content_type: string;
+  user_prompt: string;
+};
+
+type PublishedArtworkRow = Pick<
+  ArtworkRow,
+  "slug" | "title" | "attribution" | "published_at"
+>;
+
+function mapGeneration(row: GenerationRow): GenerationRecord {
   return {
     id: row.id,
     clientRunId: row.client_run_id,
@@ -104,7 +135,7 @@ function mapGeneration(row: any): GenerationRecord {
   };
 }
 
-function mapArtwork(row: any): ArtworkRecord {
+function mapArtwork(row: ArtworkRow): ArtworkRecord {
   return {
     id: row.id,
     generationId: row.generation_id,
@@ -129,7 +160,7 @@ export async function createGeneration(input: {
   height: number;
 }) {
   await ensureSchema();
-  const [row] = await getSql()`
+  const [row] = await getSql()<GenerationRow[]>`
     insert into generations (
       client_run_id,
       user_prompt,
@@ -159,7 +190,7 @@ export async function getGeneration(id: string) {
   }
 
   await ensureSchema();
-  const [row] = await getSql()`
+  const [row] = await getSql()<GenerationRow[]>`
     select *
     from generations
     where id = ${id}
@@ -177,7 +208,7 @@ export async function publishArtwork(input: {
   await ensureSchema();
   const baseSlug = slugify(input.title, { lower: true, strict: true }) || "untitled";
 
-  const [generationRow] = await getSql()`
+  const [generationRow] = await getSql()<GenerationRow[]>`
     select *
     from generations
     where id = ${input.generationId}
@@ -188,7 +219,7 @@ export async function publishArtwork(input: {
     throw new Error("Generation not found");
   }
 
-  const [existing] = await getSql()`
+  const [existing] = await getSql()<ArtworkRow[]>`
     select a.*, g.modal_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
@@ -204,7 +235,7 @@ export async function publishArtwork(input: {
   let suffix = 1;
 
   while (true) {
-    const [taken] = await getSql()`
+    const [taken] = await getSql()<{ slug: string }[]>`
       select slug
       from artworks
       where slug = ${slug}
@@ -219,7 +250,7 @@ export async function publishArtwork(input: {
     slug = `${baseSlug}-${suffix}`;
   }
 
-  const [row] = await getSql()`
+  const [row] = await getSql()<{ id: string }[]>`
     insert into artworks (
       generation_id,
       slug,
@@ -234,7 +265,7 @@ export async function publishArtwork(input: {
     returning *;
   `;
 
-  const [joined] = await getSql()`
+  const [joined] = await getSql()<ArtworkRow[]>`
     select a.*, g.modal_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
@@ -251,7 +282,7 @@ export async function listPublishedArtworks(limit = 12) {
   }
 
   await ensureSchema();
-  const rows = await getSql()`
+  const rows = await getSql()<PublishedArtworkRow[]>`
     select slug, title, attribution, published_at
     from artworks
     order by published_at desc
@@ -274,7 +305,7 @@ export async function getArtworkBySlug(slug: string) {
   }
 
   await ensureSchema();
-  const [row] = await getSql()`
+  const [row] = await getSql()<ArtworkRow[]>`
     select a.*, g.modal_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
