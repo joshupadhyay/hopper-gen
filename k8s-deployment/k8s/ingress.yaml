@@ -1,11 +1,12 @@
 # Ingress — the "front door" that creates an ALB
 #
 # When you apply this, the AWS Load Balancer Controller sees it and
-# automatically creates an ALB in AWS. The ALB gets a public URL
-# and routes traffic based on these rules:
+# automatically creates an internet-facing ALB in AWS. The ALB gets a
+# public DNS name and routes everything to the inference backend.
 #
-#   /api/*  → backend-svc:8000   (strips /api prefix)
-#   /*      → frontend-svc:3000  (everything else)
+#   /*  → backend-svc:8000   (FastAPI inference routes: /generate, /files, /health)
+#
+# The FE lives on Vercel; it hits this ALB directly via HTTPS.
 #
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -17,27 +18,18 @@ metadata:
     kubernetes.io/ingress.class: alb
     # Internet-facing (not internal)
     alb.ingress.kubernetes.io/scheme: internet-facing
-    # Listen on port 80 (add 443 + certificate for HTTPS later)
+    # Listen on port 80 (add 443 + ACM certificate for HTTPS later)
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
-    # Health check path for the target groups
+    # Health check path on the backend pods
     alb.ingress.kubernetes.io/healthcheck-path: /health
 spec:
   rules:
     - http:
         paths:
-          # /api/* routes to backend
-          - path: /api
+          - path: /
             pathType: Prefix
             backend:
               service:
                 name: backend-svc
                 port:
                   number: 8000
-          # Everything else routes to frontend
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: frontend-svc
-                port:
-                  number: 3000
