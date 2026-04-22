@@ -42,10 +42,10 @@ jobs:
             echo "changed=false" >> $GITHUB_OUTPUT
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         if: steps.changes.outputs.changed == 'true'
         with:
-          node-version: '22'
+          bun-version: latest
 
       - name: Skip CDK lint (no changes)
         if: steps.changes.outputs.changed == 'false'
@@ -54,17 +54,17 @@ jobs:
       - name: Install CDK dependencies
         if: steps.changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: CDK synth (validate templates)
         if: steps.changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npx cdk synth --quiet
+        run: bunx cdk synth --quiet
 
       - name: TypeScript check
         if: steps.changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npx tsc --noEmit
+        run: bunx tsc --noEmit
 
 
   # ===========================================================================
@@ -98,10 +98,10 @@ jobs:
         if: steps.deploy_changes.outputs.changed == 'false'
         run: echo "No changes in k8s-deployment/ — skipping deployment"
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         if: steps.deploy_changes.outputs.changed == 'true'
         with:
-          node-version: '22'
+          bun-version: latest
 
       - name: Configure AWS credentials (OIDC)
         if: steps.deploy_changes.outputs.changed == 'true'
@@ -136,12 +136,12 @@ jobs:
       - name: Install CDK dependencies
         if: steps.deploy_changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: CDK deploy
         if: steps.deploy_changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npx cdk deploy --require-approval never --outputs-file cdk-outputs.json
+        run: bunx cdk deploy --require-approval never --outputs-file cdk-outputs.json
 
       - name: Show outputs
         if: steps.deploy_changes.outputs.changed == 'true'
