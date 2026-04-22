@@ -110,6 +110,27 @@ jobs:
           role-to-assume: arn:aws:iam::265058000489:role/github-actions-oidc-role
           aws-region: ${{ env.AWS_REGION }}
 
+      # CDK first — it's the source of truth for ECR repo + EKS cluster. When
+      # nothing has changed, synth is a no-op diff (~30s) and deploy exits fast.
+      # When infra is new (e.g. first deploy, or after a destroy), CDK creates
+      # the ECR repo BEFORE we try to push to it.
+      - name: Install CDK dependencies
+        if: steps.deploy_changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: bun install --frozen-lockfile
+
+      - name: CDK deploy
+        if: steps.deploy_changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: bunx cdk deploy --require-approval never --outputs-file cdk-outputs.json
+
+      - name: Show outputs
+        if: steps.deploy_changes.outputs.changed == 'true'
+        working-directory: k8s-deployment/cdk
+        run: cat cdk-outputs.json
+
+      # Image build runs after CDK so ECR is guaranteed to exist. GHA buildx
+      # cache keeps unchanged layers fast.
       - name: Set up Docker Buildx
         if: steps.deploy_changes.outputs.changed == 'true'
         uses: docker/setup-buildx-action@v3
@@ -132,21 +153,6 @@ jobs:
             -t "$ECR_BACKEND_URI:latest" \
             --push \
             .
-
-      - name: Install CDK dependencies
-        if: steps.deploy_changes.outputs.changed == 'true'
-        working-directory: k8s-deployment/cdk
-        run: bun install --frozen-lockfile
-
-      - name: CDK deploy
-        if: steps.deploy_changes.outputs.changed == 'true'
-        working-directory: k8s-deployment/cdk
-        run: bunx cdk deploy --require-approval never --outputs-file cdk-outputs.json
-
-      - name: Show outputs
-        if: steps.deploy_changes.outputs.changed == 'true'
-        working-directory: k8s-deployment/cdk
-        run: cat cdk-outputs.json
 
       - name: Update kubeconfig
         if: steps.deploy_changes.outputs.changed == 'true'
