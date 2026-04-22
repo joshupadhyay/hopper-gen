@@ -4,12 +4,22 @@ Fine-tune SDXL with LoRA to generate paintings in Edward Hopper's style — dram
 
 ## Quick Start
 
+### Frontend
+
 ```bash
-uv sync
-python scripts/collect_images.py        # Download Hopper paintings
-python scripts/prepare_data.py          # Resize + caption
-modal run scripts/train.py              # LoRA training on Modal GPU
-modal run scripts/generate.py           # Generate with trained LoRA
+cd frontend
+bun install --frozen-lockfile
+bun run dev
+```
+
+### Image generation scratch scripts
+
+```bash
+uv sync --project scripts
+uv run --project scripts python scripts/collect_images.py        # Download Hopper paintings
+uv run --project scripts python scripts/prepare_data.py          # Resize + caption
+uv run --project scripts modal run scripts/train.py              # LoRA training on Modal GPU
+uv run --project scripts modal run scripts/generate.py           # Generate with trained LoRA
 ```
 
 ## Stack
@@ -18,3 +28,4 @@ modal run scripts/generate.py           # Generate with trained LoRA
 - **Training:** LoRA via HuggingFace diffusers + peft
 - **Compute:** Modal (A10G GPU)
 - **Budget:** ~$1-2 total
+- **Frontend:** Next.js app in `frontend/`

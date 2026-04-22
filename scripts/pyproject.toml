@@ -2,7 +2,7 @@
 name = "hopper-gen"
 version = "0.1.0"
 description = "Fine-tune SDXL to paint like Edward Hopper"
-readme = "README.md"
+readme = "../README.md"
 requires-python = ">=3.12"
 dependencies = [
     "diffusers>=0.30.0",
@@ -14,9 +14,4 @@ dependencies = [
     "modal>=0.64.0",
     "Pillow>=10.0.0",
     "requests>=2.31.0",
-]
-
-[tool.uv.workspace]
-members = [
-    "k8s-deployment",
 ]
