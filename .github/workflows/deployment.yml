@@ -14,7 +14,6 @@ concurrency:
 env:
   AWS_REGION: us-east-1
   EKS_CLUSTER_NAME: hopper-gen-eks
-  ECR_FRONTEND_URI: 265058000489.dkr.ecr.us-east-1.amazonaws.com/hopper-gen-fe
   ECR_BACKEND_URI: 265058000489.dkr.ecr.us-east-1.amazonaws.com/hopper-gen-api
 
 permissions:
@@ -43,10 +42,10 @@ jobs:
             echo "changed=false" >> $GITHUB_OUTPUT
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         if: steps.changes.outputs.changed == 'true'
         with:
-          node-version: '22'
+          bun-version: latest
 
       - name: Skip CDK lint (no changes)
         if: steps.changes.outputs.changed == 'false'
@@ -55,17 +54,17 @@ jobs:
       - name: Install CDK dependencies
         if: steps.changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: CDK synth (validate templates)
         if: steps.changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npx cdk synth --quiet
+        run: bunx cdk synth --quiet
 
       - name: TypeScript check
         if: steps.changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npx tsc --noEmit
+        run: bunx tsc --noEmit
 
 
   # ===========================================================================
@@ -80,11 +79,16 @@ jobs:
         with:
           fetch-depth: 2
 
-      # Check if anything in k8s-deployment/ changed in this push
+      # Check if anything in k8s-deployment/ changed in this push, excluding
+      # frontend/ (Vercel deploys that) and docs. Only backend/CDK/k8s changes
+      # should trigger the EKS deploy.
       - name: Check for deployment changes
         id: deploy_changes
         run: |
-          if git diff --name-only HEAD~1 HEAD | grep -q '^k8s-deployment/'; then
+          if git diff --name-only HEAD~1 HEAD \
+            | grep -E '^k8s-deployment/' \
+            | grep -vE '^k8s-deployment/frontend/' \
+            | grep -q .; then
             echo "changed=true" >> $GITHUB_OUTPUT
           else
             echo "changed=false" >> $GITHUB_OUTPUT
@@ -94,10 +98,10 @@ jobs:
         if: steps.deploy_changes.outputs.changed == 'false'
         run: echo "No changes in k8s-deployment/ — skipping deployment"
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         if: steps.deploy_changes.outputs.changed == 'true'
         with:
-          node-version: '22'
+          bun-version: latest
 
       - name: Configure AWS credentials (OIDC)
         if: steps.deploy_changes.outputs.changed == 'true'
@@ -129,30 +133,15 @@ jobs:
             --push \
             .
 
-      - name: Build and push frontend image
-        if: steps.deploy_changes.outputs.changed == 'true'
-        working-directory: k8s-deployment/frontend
-        env:
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          docker buildx build \
-            --platform linux/amd64 \
-            --cache-from type=gha,scope=frontend \
-            --cache-to type=gha,scope=frontend,mode=max \
-            -t "$ECR_FRONTEND_URI:$IMAGE_TAG" \
-            -t "$ECR_FRONTEND_URI:latest" \
-            --push \
-            .
-
       - name: Install CDK dependencies
         if: steps.deploy_changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: CDK deploy
         if: steps.deploy_changes.outputs.changed == 'true'
         working-directory: k8s-deployment/cdk
-        run: npx cdk deploy --require-approval never --outputs-file cdk-outputs.json
+        run: bunx cdk deploy --require-approval never --outputs-file cdk-outputs.json
 
       - name: Show outputs
         if: steps.deploy_changes.outputs.changed == 'true'
@@ -169,6 +158,6 @@ jobs:
         env:
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          for f in namespace.yaml backend-deployment.yaml backend-service.yaml frontend-deployment.yaml frontend-service.yaml ingress.yaml; do
-            envsubst '${ECR_BACKEND_URI} ${ECR_FRONTEND_URI} ${IMAGE_TAG}' < "$f" | kubectl apply -f -
+          for f in namespace.yaml backend-deployment.yaml backend-service.yaml ingress.yaml; do
+            envsubst '${ECR_BACKEND_URI} ${IMAGE_TAG}' < "$f" | kubectl apply -f -
           done
