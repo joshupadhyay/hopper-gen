@@ -16,15 +16,6 @@ Usage:
     modal run scripts/generate.py --prompt "..." --run-name v1 --no-lora
 """
 
-"""
-We've added GPU snapshotting, an experimental flag. 
-We define this with "enable_gpu_snapshot": True in experimental options, and subsquently with snap=True
-
-This isn't a Modal Volume
-
-
-"""
-
 import os
 import time
 
@@ -217,7 +208,7 @@ class SDXLGenerator:
 
             # Upscale if needed
             if result.size != (width, height):
-                result = result.resize((width, height), Image.Resampling.LANCZOS) # thanks, S.O
+                result = result.resize((width, height), Image.Resampling.LANCZOS)
 
             buf = io.BytesIO()
             result.save(buf, format="PNG", quality=95)
@@ -237,8 +228,6 @@ class SDXLGenerator:
         return images_bytes
 
 
-## Local Entrypoint defines arguments to run the function locally
-# pass args like a CLI would, like `modal run --prompt "test prompt"`, etc
 @app.local_entrypoint()
 def main(
     prompt: str,
