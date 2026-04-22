@@ -28,25 +28,12 @@ export class HopperGenStack extends cdk.Stack {
     });
 
     // =========================================================================
-    // ECR — container registries (one per service)
-    // This stores the images of the FE / BE, that EKS Pods run
+    // ECR — backend container registry
+    // Frontend moved to Vercel; only the inference API image lives in EKS.
     // =========================================================================
 
-    // stores the BE image
     const apiRepo = new ecr.Repository(this, "HopperGenApi", {
       repositoryName: "hopper-gen-api",
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-      lifecycleRules: [
-        {
-          maxImageCount: 5,
-          description: "Keep last 5 images",
-        },
-      ],
-    });
-
-    // stores the FE, the web app image.
-    const webRepo = new ecr.Repository(this, "HopperGenWeb", {
-      repositoryName: "hopper-gen-fe",
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       lifecycleRules: [
         {
@@ -127,11 +114,6 @@ export class HopperGenStack extends cdk.Stack {
     new cdk.CfnOutput(this, "ApiRepoUri", {
       value: apiRepo.repositoryUri,
       description: "ECR repo for backend API container",
-    });
-
-    new cdk.CfnOutput(this, "WebRepoUri", {
-      value: webRepo.repositoryUri,
-      description: "ECR repo for frontend web container",
     });
 
     new cdk.CfnOutput(this, "EksClusterName", {
