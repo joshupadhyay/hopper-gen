@@ -6,6 +6,11 @@ function proxyAuthHeaders(): Record<string, string> {
   return { "Modal-Key": key, "Modal-Secret": secret };
 }
 
+function generateBaseUrl(): string {
+  const url = requireConfigValue(appConfig.modalGenerateUrl, "MODAL_GENERATE_URL");
+  return url.replace(/\/generate\/?$/, "");
+}
+
 type ModalGeneratePayload = {
   prompt: string;
   runName: string;
@@ -16,14 +21,12 @@ type ModalGeneratePayload = {
   height: number;
 };
 
-export type ModalGenerateResult = {
-  modalPath: string;
-  contentType: string;
-  width: number;
-  height: number;
+export type ModalSpawnResult = {
+  callId: string;
+  runName: string;
 };
 
-type FlexibleImageResult = {
+type ModalImageResult = {
   modal_path?: string;
   modalPath?: string;
   content_type?: string;
@@ -32,36 +35,15 @@ type FlexibleImageResult = {
   height?: number;
 };
 
-type FlexibleResponse = FlexibleImageResult & {
-  image?: FlexibleImageResult;
-  images?: FlexibleImageResult[];
-};
+export type ModalStatusResponse =
+  | { status: "pending" }
+  | { status: "complete"; result: ModalImageResult }
+  | { status: "failed"; error?: string };
 
-function extractImageResult(data: FlexibleResponse): ModalGenerateResult {
-  const candidate = data.images?.[0] ?? data.image ?? data;
-  const modalPath = candidate.modalPath ?? candidate.modal_path;
-
-  if (!modalPath) {
-    throw new Error("Modal response did not include a modal path");
-  }
-
-  return {
-    modalPath,
-    contentType: candidate.contentType ?? candidate.content_type ?? "image/png",
-    width: candidate.width ?? appConfig.generationDefaults.width,
-    height: candidate.height ?? appConfig.generationDefaults.height,
-  };
-}
-
-export async function generateViaModal(
+export async function spawnViaModal(
   payload: ModalGeneratePayload,
-): Promise<ModalGenerateResult> {
-  const modalGenerateUrl = requireConfigValue(
-    appConfig.modalGenerateUrl,
-    "MODAL_GENERATE_URL",
-  );
-
-  const response = await fetch(modalGenerateUrl, {
+): Promise<ModalSpawnResult> {
+  const response = await fetch(`${generateBaseUrl()}/generate`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -73,26 +55,31 @@ export async function generateViaModal(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Modal generation failed (${response.status}): ${body}`);
+    throw new Error(`Modal spawn failed (${response.status}): ${body}`);
   }
 
-  const data = (await response.json()) as FlexibleResponse;
-  return extractImageResult(data);
+  return (await response.json()) as ModalSpawnResult;
 }
 
-export async function fetchModalFile(modalPath: string) {
-  const modalFileBaseUrl = requireConfigValue(
-    appConfig.modalFileBaseUrl,
-    "MODAL_FILE_BASE_URL",
+export async function fetchModalStatus(callId: string): Promise<ModalStatusResponse> {
+  const response = await fetch(
+    `${generateBaseUrl()}/status/${encodeURIComponent(callId)}`,
+    {
+      headers: proxyAuthHeaders(),
+      cache: "no-store",
+    },
   );
-  const safePath = modalPath.split("/").map(encodeURIComponent).join("/");
-  const response = await fetch(`${modalFileBaseUrl}/${safePath}`, {
-    cache: "force-cache",
-  });
 
   if (!response.ok) {
-    throw new Error(`Unable to load Modal image at ${modalPath}`);
+    const body = await response.text();
+    throw new Error(`Modal status failed (${response.status}): ${body}`);
   }
 
-  return response;
+  return (await response.json()) as ModalStatusResponse;
+}
+
+export function modalFileUrl(modalPath: string): string {
+  const base = requireConfigValue(appConfig.modalFileBaseUrl, "MODAL_FILE_BASE_URL");
+  const safePath = modalPath.split("/").map(encodeURIComponent).join("/");
+  return `${base.replace(/\/$/, "")}/${safePath}`;
 }

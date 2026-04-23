@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { appConfig } from "@/lib/config";
-import { createGeneration } from "@/lib/db";
-import { generateViaModal } from "@/lib/modal";
+import { spawnViaModal } from "@/lib/modal";
 import { isBlankPrompt, prefixPrompt } from "@/lib/prefix";
 
 const requestSchema = z.object({
@@ -23,7 +22,7 @@ export async function POST(request: Request) {
     }
 
     const fullPrompt = prefixPrompt(payload.prompt);
-    const modalResult = await generateViaModal({
+    const spawn = await spawnViaModal({
       prompt: fullPrompt,
       runName: payload.runName,
       adapterName: appConfig.generationDefaults.adapterName,
@@ -33,17 +32,7 @@ export async function POST(request: Request) {
       height: appConfig.generationDefaults.height,
     });
 
-    const generation = await createGeneration({
-      clientRunId: payload.runName,
-      userPrompt: payload.prompt.trim(),
-      fullPrompt,
-      modalPath: modalResult.modalPath,
-      contentType: modalResult.contentType,
-      width: modalResult.width,
-      height: modalResult.height,
-    });
-
-    return NextResponse.json({ generationId: generation.id });
+    return NextResponse.json({ callId: spawn.callId, runName: spawn.runName });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Generation failed unexpectedly.";
