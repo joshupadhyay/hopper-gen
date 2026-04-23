@@ -1,6 +1,6 @@
 # Hopper-Gen: EKS Deployment
 
-Deploy the Hopper inference backend on AWS EKS — the same SDXL + LoRA model that runs on Modal, now on managed Kubernetes. The frontend is deployed separately on Vercel.
+Deploy the Hopper inference backend on AWS EKS — the same SDXL + LoRA model that runs on Modal, now on managed Kubernetes. The frontend lives at the repo root in `frontend/` and is deployed separately on Vercel.
 
 ## Architecture
 
@@ -38,11 +38,6 @@ k8s-deployment/
 │   ├── Dockerfile          # CUDA + PyTorch + FastAPI
 │   ├── api.py              # Inference API (POST /generate, GET /health)
 │   └── requirements.txt
-├── frontend/               # Deployed by Vercel, not EKS
-│   ├── app/                # Next.js App Router pages
-│   ├── components/         # React components
-│   ├── lib/                # Config, API client, types
-│   └── package.json
 ├── cdk/                    # AWS infra (EKS cluster, ECR, S3, IAM)
 └── k8s/
     ├── namespace.yaml
@@ -55,7 +50,7 @@ k8s-deployment/
 ## Tooling
 
 - **CDK** (`cdk/`) uses **bun**. `bun install --frozen-lockfile` to install, `bunx cdk <cmd>` to invoke the CLI, `bunx tsc --noEmit` to typecheck.
-- **Frontend** (`frontend/`) uses **bun** (deployed by Vercel — not part of the EKS deploy loop).
+- **Frontend** (`../frontend/`) uses **bun** (deployed by Vercel — not part of the EKS deploy loop).
 - **Backend** (`backend/`) uses **uv** / pip via its Dockerfile.
 
 ## Quick Start
@@ -103,7 +98,11 @@ Always use `bunx cdk destroy` to tear down — out-of-band console deletes leave
 | `DATABASE_URL` | Postgres connection string |
 | `MODAL_GENERATE_URL` | Backend `/generate` URL — either the EKS ALB or Modal endpoint |
 | `MODAL_FILE_BASE_URL` | Backend files URL |
+| `MODAL_KEY` | Modal Proxy Auth Token ID (required when Modal endpoint has `requires_proxy_auth=True`) |
+| `MODAL_SECRET` | Modal Proxy Auth Token Secret |
 | `NEXT_PUBLIC_SITE_URL` | FE production URL |
-| `HOPPER_*` | Adapter + generation parameters (see `frontend/lib/config.ts`) |
+| `HOPPER_ENV` | `local` for local sample files, non-local for deployed behavior |
+| `SAMPLE_IMAGE_BASE_URL` | Optional public base URL for deployed static sample images |
+| `HOPPER_*` | Adapter + generation parameters (see `../frontend/lib/config.ts`) |
 
 # Trigger CDK deploy

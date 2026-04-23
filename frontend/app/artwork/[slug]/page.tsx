@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { appConfig } from "@/lib/config";
 import { formatDisplayDate } from "@/lib/date";
 import { getArtworkBySlug } from "@/lib/db";
+import { getStaticSample } from "@/lib/static-samples";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const artwork = await getArtworkBySlug(slug);
+  const artwork = (await getArtworkBySlug(slug)) ?? getStaticSample(slug);
 
   if (!artwork) {
     return {
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ArtworkPage({ params }: Props) {
   const { slug } = await params;
-  const artwork = await getArtworkBySlug(slug);
+  const artwork = (await getArtworkBySlug(slug)) ?? getStaticSample(slug);
 
   if (!artwork) {
     notFound();
@@ -61,8 +62,7 @@ export default async function ArtworkPage({ params }: Props) {
         <p className="eyebrow">Published Work</p>
         <h1>{artwork.title}</h1>
         <p className="lede">
-          A public permalink backed by Modal-stored source imagery and Vercel
-          metadata.
+          A public permalink for a Hopper-style image with a framed detail view.
         </p>
 
         <div className="prompt-summary">

@@ -12,9 +12,12 @@ function getNumberEnv(name: string, fallback: number) {
 
 export const appConfig = {
   databaseUrl: process.env.DATABASE_URL,
+  hopperEnv: process.env.HOPPER_ENV ?? process.env.NEXT_PUBLIC_HOPPER_ENV ?? "local",
   modalGenerateUrl: process.env.MODAL_GENERATE_URL,
   modalFileBaseUrl: process.env.MODAL_FILE_BASE_URL,
-  modalSharedSecret: process.env.MODAL_SHARED_SECRET,
+  modalKey: process.env.MODAL_KEY,
+  modalSecret: process.env.MODAL_SECRET,
+  sampleImageBaseUrl: process.env.SAMPLE_IMAGE_BASE_URL,
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   generationDefaults: {
     adapterName: process.env.HOPPER_ADAPTER_NAME ?? "v1",

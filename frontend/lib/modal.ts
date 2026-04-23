@@ -1,5 +1,11 @@
 import { appConfig, requireConfigValue } from "@/lib/config";
 
+function proxyAuthHeaders(): Record<string, string> {
+  const key = requireConfigValue(appConfig.modalKey, "MODAL_KEY");
+  const secret = requireConfigValue(appConfig.modalSecret, "MODAL_SECRET");
+  return { "Modal-Key": key, "Modal-Secret": secret };
+}
+
 type ModalGeneratePayload = {
   prompt: string;
   runName: string;
@@ -59,9 +65,7 @@ export async function generateViaModal(
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(appConfig.modalSharedSecret
-        ? { "x-modal-shared-secret": appConfig.modalSharedSecret }
-        : {}),
+      ...proxyAuthHeaders(),
     },
     body: JSON.stringify(payload),
     cache: "no-store",
@@ -83,9 +87,6 @@ export async function fetchModalFile(modalPath: string) {
   );
   const safePath = modalPath.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(`${modalFileBaseUrl}/${safePath}`, {
-    headers: appConfig.modalSharedSecret
-      ? { "x-modal-shared-secret": appConfig.modalSharedSecret }
-      : undefined,
     cache: "force-cache",
   });
 

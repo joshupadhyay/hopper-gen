@@ -41,7 +41,7 @@ jobs:
           changed_files=$(git diff --name-only origin/main...HEAD)
           if [ -z "$changed_files" ]; then
             echo "changed=false" >> $GITHUB_OUTPUT
-          elif echo "$changed_files" | grep -vE '^k8s-deployment/frontend/' | grep -q .; then
+          elif echo "$changed_files" | grep -vE '^frontend/' | grep -q .; then
             echo "changed=true" >> $GITHUB_OUTPUT
           else
             echo "changed=false" >> $GITHUB_OUTPUT
@@ -84,7 +84,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      # Skip deploy only if every changed file is under k8s-deployment/frontend/
+      # Skip deploy only if every changed file is under frontend/
       # (Vercel handles that). Everything else — workflows, scripts, backend,
       # CDK, k8s manifests, top-level files — triggers the EKS deploy.
       - name: Check for deployment changes
@@ -93,7 +93,7 @@ jobs:
           changed_files=$(git diff --name-only HEAD~1 HEAD)
           if [ -z "$changed_files" ]; then
             echo "changed=false" >> $GITHUB_OUTPUT
-          elif echo "$changed_files" | grep -vE '^k8s-deployment/frontend/' | grep -q .; then
+          elif echo "$changed_files" | grep -vE '^frontend/' | grep -q .; then
             echo "changed=true" >> $GITHUB_OUTPUT
           else
             echo "changed=false" >> $GITHUB_OUTPUT
