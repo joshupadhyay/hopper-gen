@@ -109,6 +109,18 @@ h1 {
   line-height: 1.7;
 }
 
+.lede-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: color 120ms ease;
+}
+
+.lede-link:hover {
+  color: var(--ink);
+}
+
 .prompt-form {
   margin-top: 1.75rem;
 }

@@ -114,7 +114,16 @@ export function HomepageClient({ artworks }: Props) {
         <h1>Quiet paintings from a single line of text.</h1>
         <p className="lede">
           Describe the scene. The studio handles the Hopper framing, light, and
-          fixed composition settings behind the curtain.
+          fixed composition settings behind the curtain.{" "}
+          <a
+            className="lede-link"
+            href="https://www.joshupadhyay.xyz/blog/serving-a-fine-tuned-image-model"
+            target="_blank"
+            rel="noreferrer"
+          >
+            How it&rsquo;s built
+          </a>
+          .
         </p>
 
         <form className="prompt-form" onSubmit={onSubmit}>
