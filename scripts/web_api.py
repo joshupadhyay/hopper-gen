@@ -14,7 +14,7 @@ from pathlib import Path
 
 import modal
 
-from scripts.class_generate import (
+from class_generate import (
     DATA_DIR,
     ENABLE_FUSED_QKV,
     ENABLE_REGIONAL_COMPILE,
@@ -27,8 +27,10 @@ from scripts.class_generate import (
     WARMUP_SIZE,
     WARMUP_STEPS,
     model_cache,
-    image,
+    image as base_image,
 )
+
+image = base_image.pip_install("fastapi[standard]").add_local_python_source("class_generate")
 
 app = modal.App("hopper-web-api")
 
@@ -37,7 +39,7 @@ GALLERY_DIR = "/gallery"
 
 
 @app.cls(
-    image=image.pip_install("fastapi[standard]"),
+    image=image,
     gpu="A10G",
     scaledown_window=5 * 60,
     timeout=15 * 60,
@@ -166,7 +168,7 @@ class HopperWebGenerator:
         }
 
 @app.function(
-    image=image.pip_install("fastapi[standard]"),
+    image=image,
 )
 @modal.asgi_app(requires_proxy_auth=True)
 def generate_app():
@@ -216,7 +218,7 @@ def generate_app():
 
 
 @app.function(
-    image=image.pip_install("fastapi[standard]"),
+    image=image,
     volumes={GALLERY_DIR: gallery_volume},
 )
 @modal.asgi_app()
