@@ -1,4 +1,4 @@
-import { fetchModalFile } from "@/lib/modal";
+import { modalFileUrl } from "@/lib/modal";
 import { getGeneration } from "@/lib/db";
 
 type Props = {
@@ -13,12 +13,5 @@ export async function GET(_request: Request, { params }: Props) {
     return new Response("Not found", { status: 404 });
   }
 
-  const modalResponse = await fetchModalFile(generation.modalPath);
-
-  return new Response(modalResponse.body, {
-    headers: {
-      "content-type": generation.contentType,
-      "cache-control": "private, max-age=300",
-    },
-  });
+  return Response.redirect(modalFileUrl(generation.modalPath), 302);
 }

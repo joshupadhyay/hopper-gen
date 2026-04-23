@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { appConfig } from "@/lib/config";
-import { fetchModalFile } from "@/lib/modal";
+import { modalFileUrl } from "@/lib/modal";
 import { getArtworkBySlug } from "@/lib/db";
 import { staticSampleFiles } from "@/lib/static-samples";
 
@@ -56,12 +56,5 @@ export async function GET(_request: Request, { params }: Props) {
     return new Response("Not found", { status: 404 });
   }
 
-  const modalResponse = await fetchModalFile(artwork.modalPath);
-
-  return new Response(modalResponse.body, {
-    headers: {
-      "content-type": artwork.contentType,
-      "cache-control": "public, max-age=31536000, immutable",
-    },
-  });
+  return Response.redirect(modalFileUrl(artwork.modalPath), 302);
 }

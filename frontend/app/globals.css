@@ -605,3 +605,26 @@ h1 {
     animation: drift-vertical 34s linear infinite;
   }
 }
+
+.result-figure {
+  margin: 2rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 640px;
+}
+
+.result-image {
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(61, 49, 37, 0.12);
+  box-shadow: 0 24px 60px rgba(61, 49, 37, 0.18);
+  display: block;
+}
+
+.result-figure figcaption {
+  font-size: 0.85rem;
+  color: rgba(61, 49, 37, 0.6);
+  letter-spacing: 0.04em;
+}

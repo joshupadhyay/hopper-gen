@@ -170,7 +170,7 @@ class HopperWebGenerator:
 )
 @modal.asgi_app(requires_proxy_auth=True)
 def generate_app():
-    from fastapi import FastAPI
+    from fastapi import FastAPI, HTTPException
     from pydantic import BaseModel
 
     web_app = FastAPI()
@@ -186,7 +186,7 @@ def generate_app():
 
     @web_app.post("/generate")
     def generate(payload: GenerateRequest):
-        return HopperWebGenerator().generate_and_store.remote(
+        call = HopperWebGenerator().generate_and_store.spawn(
             prompt=payload.prompt,
             run_name=payload.runName,
             adapter_name=payload.adapterName,
@@ -195,6 +195,22 @@ def generate_app():
             width=payload.width,
             height=payload.height,
         )
+        return {"callId": call.object_id, "runName": payload.runName}
+
+    @web_app.get("/status/{call_id}")
+    def status(call_id: str):
+        try:
+            call = modal.FunctionCall.from_id(call_id)
+        except Exception:
+            raise HTTPException(status_code=404, detail="Call not found")
+
+        try:
+            result = call.get(timeout=0)
+            return {"status": "complete", "result": result}
+        except TimeoutError:
+            return {"status": "pending"}
+        except Exception as exc:
+            return {"status": "failed", "error": str(exc)}
 
     return web_app
 
