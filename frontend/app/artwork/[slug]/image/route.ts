@@ -1,26 +1,42 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { appConfig } from "@/lib/config";
 import { fetchModalFile } from "@/lib/modal";
 import { getArtworkBySlug } from "@/lib/db";
-
-const STATIC_SAMPLES: Record<string, string> = {
-  "pool-scene": "hopper_lora_square_0.png",
-  "picnic-river": "picnic_river_0.png",
-  "skyline-hopper": "skyline_hopper.png",
-  "west-side-highway": "westsidehighway.png",
-};
+import { staticSampleFiles } from "@/lib/static-samples";
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
 
+function isLocalMode() {
+  return appConfig.hopperEnv.toLowerCase() === "local";
+}
+
+function sampleUrl(fileName: string) {
+  if (!appConfig.sampleImageBaseUrl) {
+    return null;
+  }
+
+  return `${appConfig.sampleImageBaseUrl.replace(/\/$/, "")}/${fileName}`;
+}
+
 export async function GET(_request: Request, { params }: Props) {
   const { slug } = await params;
 
-  // Serve static samples from outputs/ when no DB is configured
-  if (slug in STATIC_SAMPLES) {
-    const filePath = join(process.cwd(), "outputs", STATIC_SAMPLES[slug]);
+  if (slug in staticSampleFiles) {
+    const sampleFile = staticSampleFiles[slug];
+
+    if (!isLocalMode()) {
+      const remoteUrl = sampleUrl(sampleFile);
+
+      if (remoteUrl) {
+        return Response.redirect(remoteUrl, 302);
+      }
+    }
+
+    const filePath = join(process.cwd(), "public", "samples", sampleFile);
     try {
       const data = await readFile(filePath);
       return new Response(data, {
