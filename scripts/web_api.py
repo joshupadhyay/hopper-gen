@@ -5,8 +5,6 @@ Deploy with:
     modal deploy scripts/web_api.py
 """
 
-from __future__ import annotations
-
 import io
 import os
 import time
