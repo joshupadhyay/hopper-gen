@@ -167,11 +167,10 @@ class HopperWebGenerator:
 
 @app.function(
     image=image.pip_install("fastapi[standard]"),
-    volumes={GALLERY_DIR: gallery_volume},
 )
-@modal.asgi_app()
-def web():
-    from fastapi import FastAPI, HTTPException, Response
+@modal.asgi_app(requires_proxy_auth=True)
+def generate_app():
+    from fastapi import FastAPI
     from pydantic import BaseModel
 
     web_app = FastAPI()
@@ -196,6 +195,19 @@ def web():
             width=payload.width,
             height=payload.height,
         )
+
+    return web_app
+
+
+@app.function(
+    image=image.pip_install("fastapi[standard]"),
+    volumes={GALLERY_DIR: gallery_volume},
+)
+@modal.asgi_app()
+def files_app():
+    from fastapi import FastAPI, HTTPException, Response
+
+    web_app = FastAPI()
 
     @web_app.get("/files/{path:path}")
     def files(path: str):

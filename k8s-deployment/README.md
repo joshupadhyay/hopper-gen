@@ -98,7 +98,11 @@ Always use `bunx cdk destroy` to tear down — out-of-band console deletes leave
 | `DATABASE_URL` | Postgres connection string |
 | `MODAL_GENERATE_URL` | Backend `/generate` URL — either the EKS ALB or Modal endpoint |
 | `MODAL_FILE_BASE_URL` | Backend files URL |
+| `MODAL_KEY` | Modal Proxy Auth Token ID (required when Modal endpoint has `requires_proxy_auth=True`) |
+| `MODAL_SECRET` | Modal Proxy Auth Token Secret |
 | `NEXT_PUBLIC_SITE_URL` | FE production URL |
+| `HOPPER_ENV` | `local` for local sample files, non-local for deployed behavior |
+| `SAMPLE_IMAGE_BASE_URL` | Optional public base URL for deployed static sample images |
 | `HOPPER_*` | Adapter + generation parameters (see `../frontend/lib/config.ts`) |
 
 # Trigger CDK deploy
