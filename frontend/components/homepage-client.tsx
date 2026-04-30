@@ -20,7 +20,7 @@ type DraftSubmission = {
   title: string;
   author: string;
   date: string;
-  description: string;
+  prompt: string | null;
 };
 
 const FRAME_TONES: FrameTone[] = [
@@ -31,7 +31,6 @@ const FRAME_TONES: FrameTone[] = [
   { id: "frameless", name: "Frameless" },
 ];
 
-const DEFAULT_DESCRIPTION_LIMIT = 180;
 const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
 
 function modulo(index: number, length: number) {
@@ -115,7 +114,6 @@ export function HomepageClient({ artworks }: Props) {
   const [isComposing, setIsComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
-  const [description, setDescription] = useState("");
   const [savedSubmission, setSavedSubmission] = useState<DraftSubmission | null>(null);
   const [showFrameHint, setShowFrameHint] = useState(false);
   const [submittedArtworks, setSubmittedArtworks] = useState<Record<string, DraftSubmission>>({});
@@ -267,7 +265,7 @@ export function HomepageClient({ artworks }: Props) {
       title: title.trim() || "Untitled",
       author: author.trim() || "anonymous",
       date: publishedDate,
-      description: description.trim(),
+      prompt: selectedArtwork.prompt,
     };
 
     localStorage.setItem("hopper-gallery-submission", JSON.stringify(submission));
@@ -419,21 +417,8 @@ export function HomepageClient({ artworks }: Props) {
               <input value={publishedDate} readOnly />
             </label>
 
-            <label>
-              <span>Description</span>
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                placeholder="A quiet one or two sentence note for the archive."
-                maxLength={DEFAULT_DESCRIPTION_LIMIT}
-                rows={4}
-              />
-            </label>
-
             <div className="museum-card-foot">
-              <span>
-                {description.length}/{DEFAULT_DESCRIPTION_LIMIT}
-              </span>
+              <span>{selectedArtwork.prompt ? "Prompt saved with image" : "Prompt metadata pending"}</span>
               <button type="submit">Submit</button>
             </div>
 

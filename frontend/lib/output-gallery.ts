@@ -7,6 +7,7 @@ export type OutputGalleryRecord = {
   date: string;
   relativePath: string;
   imageUrl: string;
+  prompt: string | null;
 };
 
 export type OutputGalleryImage = OutputGalleryRecord;
@@ -76,6 +77,7 @@ async function collectPngFiles(directory: string, root = directory): Promise<Out
           date: fileStat.mtime.toISOString(),
           relativePath,
           imageUrl: imageUrlFromPath(relativePath),
+          prompt: null,
         },
       ];
     }),
