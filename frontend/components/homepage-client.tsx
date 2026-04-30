@@ -100,6 +100,7 @@ export function HomepageClient({ artworks }: Props) {
   const [author, setAuthor] = useState("");
   const [description, setDescription] = useState("");
   const [savedSubmission, setSavedSubmission] = useState<DraftSubmission | null>(null);
+  const [showFrameHint, setShowFrameHint] = useState(false);
 
   const selectedArtwork = useMemo(
     () => (selectedId ? artworks.find((artwork) => artwork.id === selectedId) ?? null : null),
@@ -158,6 +159,18 @@ export function HomepageClient({ artworks }: Props) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedArtwork]);
+
+  useEffect(() => {
+    if (!selectedArtwork || isComposing) {
+      setShowFrameHint(false);
+      return;
+    }
+
+    setShowFrameHint(true);
+    const timer = window.setTimeout(() => setShowFrameHint(false), 4000);
+
+    return () => window.clearTimeout(timer);
+  }, [selectedArtwork, isComposing]);
 
   function focusArtwork(artwork: OutputGalleryImage) {
     const viewport = viewportRef.current;
@@ -322,7 +335,9 @@ export function HomepageClient({ artworks }: Props) {
               </button>
             </div>
             <div className="frame-instruction">
-              <p>Use the arrow keys to select a frame.</p>
+              <p className={showFrameHint ? "" : "is-hidden"}>
+                Use the arrow keys to select a frame.
+              </p>
               <strong>{activeFrame.name}</strong>
             </div>
           </div>

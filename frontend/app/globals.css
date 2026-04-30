@@ -389,6 +389,15 @@ img {
 .frame-instruction p {
   margin: 0 0 0.65rem;
   font-size: 0.9rem;
+  opacity: 1;
+  transition:
+    opacity 360ms ease,
+    transform 360ms ease;
+}
+
+.frame-instruction p.is-hidden {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .frame-instruction strong {
