@@ -3,6 +3,7 @@
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import type { OutputGalleryImage } from "@/lib/output-gallery";
+import { cn } from "@/lib/utils";
 
 type Props = {
   artworks: OutputGalleryImage[];
@@ -11,7 +12,6 @@ type Props = {
 type FrameTone = {
   id: string;
   name: string;
-  caption: string;
 };
 
 type DraftSubmission = {
@@ -24,11 +24,11 @@ type DraftSubmission = {
 };
 
 const FRAME_TONES: FrameTone[] = [
-  { id: "birch", name: "White birch", caption: "Pale grain, warm edge" },
-  { id: "dark-wood", name: "Dark wood", caption: "Deep walnut finish" },
-  { id: "gold-ornate", name: "Gold ornate", caption: "Gilded gallery molding" },
-  { id: "metal", name: "Metal", caption: "Brushed museum aluminum" },
-  { id: "white-paper", name: "Minimal white paper", caption: "Quiet archival mat" },
+  { id: "birch", name: "White birch" },
+  { id: "dark-wood", name: "Dark wood" },
+  { id: "gold-ornate", name: "Gold ornate" },
+  { id: "metal", name: "Metal" },
+  { id: "frameless", name: "Frameless" },
 ];
 
 const DEFAULT_DESCRIPTION_LIMIT = 180;
@@ -68,6 +68,21 @@ function framePosition(index: number, activeIndex: number) {
   return raw;
 }
 
+function framePreviewClassName(frameId: string) {
+  return cn(
+    "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
+    frameId === "birch" &&
+      "-inset-8 border-[22px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+    frameId === "dark-wood" &&
+      "-inset-8 border-[22px] border-[#251912] shadow-[inset_0_0_0_3px_#6b4d31,inset_0_0_0_9px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
+    frameId === "gold-ornate" &&
+      "-inset-9 border-[24px] border-[#b9852c] shadow-[inset_0_0_0_5px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
+    frameId === "metal" &&
+      "-inset-7 border-[18px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_7px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
+    frameId === "frameless" && "hidden",
+  );
+}
+
 export function HomepageClient({ artworks }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({
@@ -91,6 +106,8 @@ export function HomepageClient({ artworks }: Props) {
     [artworks, selectedId],
   );
   const activeFrame = FRAME_TONES[frameIndex];
+  const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
+  const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
   const publishedDate = useMemo(formatToday, []);
 
   useEffect(() => {
@@ -274,37 +291,39 @@ export function HomepageClient({ artworks }: Props) {
         <aside className={`focus-workflow ${isComposing ? "is-composing" : ""}`}>
           <div className="focus-stage">
             <div className="frame-carousel" aria-label="Frame selector">
-              {FRAME_TONES.map((frame, index) => {
-                const position = framePosition(index, frameIndex);
-                const isActive = position === 0;
+              <button
+                type="button"
+                className="frame-side frame-side-left"
+                onClick={() => setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length))}
+                aria-label={`${previousFrame.name} frame`}
+              >
+                <span className={framePreviewClassName(previousFrame.id)} />
+              </button>
 
-                return (
-                  <button
-                    key={frame.id}
-                    type="button"
-                    className={`frame-choice frame-${frame.id} ${
-                      isActive ? "is-active" : ""
-                    }`}
-                    style={{
-                      transform: `translateX(${position * 72}%) scale(${isActive ? 1 : 0.78})`,
-                      opacity: Math.abs(position) > 1 ? 0 : isActive ? 1 : 0.32,
-                      zIndex: isActive ? 3 : 2 - Math.abs(position),
-                      pointerEvents: Math.abs(position) > 1 ? "none" : "auto",
-                    }}
-                    onClick={() => (isActive ? setIsComposing(true) : setFrameIndex(index))}
-                    aria-label={`${frame.name} frame`}
-                  >
-                    <span className="framed-preview">
-                      <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
-                    </span>
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                className="frame-choice is-active"
+                onClick={() => setIsComposing(true)}
+                aria-label={`${activeFrame.name} frame`}
+              >
+                <span className="fixed-artwork-preview">
+                  <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                  <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="frame-side frame-side-right"
+                onClick={() => setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length))}
+                aria-label={`${nextFrame.name} frame`}
+              >
+                <span className={framePreviewClassName(nextFrame.id)} />
+              </button>
             </div>
             <div className="frame-instruction">
               <p>Use the arrow keys to select a frame.</p>
               <strong>{activeFrame.name}</strong>
-              <span>{activeFrame.caption}</span>
             </div>
           </div>
 
