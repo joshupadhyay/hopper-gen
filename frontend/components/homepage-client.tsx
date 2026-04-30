@@ -32,6 +32,7 @@ const FRAME_TONES: FrameTone[] = [
 ];
 
 const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
+const FOCUS_SCROLL_DURATION_MS = 760;
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -97,6 +98,34 @@ function readStoredSubmissions() {
   } catch {
     return {};
   }
+}
+
+function easeInOutCubic(progress: number) {
+  return progress < 0.5
+    ? 4 * progress * progress * progress
+    : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+}
+
+function scrollViewportTo(viewport: HTMLDivElement, left: number, top: number) {
+  const startLeft = viewport.scrollLeft;
+  const startTop = viewport.scrollTop;
+  const deltaLeft = left - startLeft;
+  const deltaTop = top - startTop;
+  const startedAt = performance.now();
+
+  // Native smooth scrolling has browser-defined timing; this keeps focus motion tunable.
+  function step(now: number) {
+    const progress = Math.min(1, (now - startedAt) / FOCUS_SCROLL_DURATION_MS);
+    const eased = easeInOutCubic(progress);
+    viewport.scrollLeft = startLeft + deltaLeft * eased;
+    viewport.scrollTop = startTop + deltaTop * eased;
+
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    }
+  }
+
+  requestAnimationFrame(step);
 }
 
 export function HomepageClient({ artworks }: Props) {
@@ -208,11 +237,7 @@ export function HomepageClient({ artworks }: Props) {
     const targetTop = node.offsetTop + node.offsetHeight / 2 - viewport.clientHeight / 2;
 
     // The focused overlay is fixed; we scroll the clicked canvas item underneath it first.
-    viewport.scrollTo({
-      left: Math.max(0, targetLeft),
-      top: Math.max(0, targetTop),
-      behavior: "smooth",
-    });
+    scrollViewportTo(viewport, Math.max(0, targetLeft), Math.max(0, targetTop));
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
