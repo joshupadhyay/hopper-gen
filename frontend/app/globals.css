@@ -99,6 +99,9 @@ img {
   gap: 1rem;
   pointer-events: none;
   mix-blend-mode: multiply;
+  transition:
+    filter 320ms ease,
+    opacity 320ms ease;
 }
 
 .canvas-masthead p {
@@ -133,10 +136,19 @@ img {
   touch-action: none;
   scrollbar-color: rgba(23, 21, 19, 0.24) transparent;
   scrollbar-width: thin;
+  transition:
+    filter 360ms ease,
+    opacity 360ms ease;
 }
 
 .infinite-viewport:active {
   cursor: grabbing;
+}
+
+.canvas-page.is-focused .infinite-viewport,
+.canvas-page.is-focused .canvas-masthead {
+  filter: blur(14px);
+  opacity: 0.62;
 }
 
 .canvas-field {
@@ -175,6 +187,7 @@ img {
 }
 
 .canvas-frame {
+  position: relative;
   display: block;
   padding: 1.05rem;
   background: #fffdf8;
@@ -182,6 +195,10 @@ img {
   box-shadow:
     0 1px 1px rgba(35, 30, 25, 0.08),
     0 18px 42px rgba(50, 42, 31, 0.1);
+}
+
+.canvas-frame > span {
+  animation: frame-arrive 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .canvas-frame img {

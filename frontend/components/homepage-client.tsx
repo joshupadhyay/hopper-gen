@@ -32,6 +32,7 @@ const FRAME_TONES: FrameTone[] = [
 ];
 
 const DEFAULT_DESCRIPTION_LIMIT = 180;
+const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -83,6 +84,22 @@ function framePreviewClassName(frameId: string) {
   );
 }
 
+function frameIndexForId(frameId: string) {
+  const index = FRAME_TONES.findIndex((frame) => frame.id === frameId);
+  return index >= 0 ? index : 0;
+}
+
+function readStoredSubmissions() {
+  if (typeof window === "undefined") return {};
+
+  try {
+    const stored = window.localStorage.getItem(SUBMISSIONS_STORAGE_KEY);
+    return stored ? (JSON.parse(stored) as Record<string, DraftSubmission>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function HomepageClient({ artworks }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({
@@ -101,6 +118,7 @@ export function HomepageClient({ artworks }: Props) {
   const [description, setDescription] = useState("");
   const [savedSubmission, setSavedSubmission] = useState<DraftSubmission | null>(null);
   const [showFrameHint, setShowFrameHint] = useState(false);
+  const [submittedArtworks, setSubmittedArtworks] = useState<Record<string, DraftSubmission>>({});
 
   const selectedArtwork = useMemo(
     () => (selectedId ? artworks.find((artwork) => artwork.id === selectedId) ?? null : null),
@@ -121,6 +139,10 @@ export function HomepageClient({ artworks }: Props) {
       top: Math.max(0, viewport.scrollHeight / 2 - viewport.clientHeight / 2),
       behavior: "instant",
     });
+  }, []);
+
+  useEffect(() => {
+    setSubmittedArtworks(readStoredSubmissions());
   }, []);
 
   useEffect(() => {
@@ -153,6 +175,7 @@ export function HomepageClient({ artworks }: Props) {
       if (event.key === "Escape") {
         event.preventDefault();
         setIsComposing(false);
+        setSelectedId(null);
       }
     }
 
@@ -175,7 +198,9 @@ export function HomepageClient({ artworks }: Props) {
   function focusArtwork(artwork: OutputGalleryImage) {
     const viewport = viewportRef.current;
     const node = document.querySelector<HTMLElement>(`[data-artwork-id="${artwork.id}"]`);
+    const submittedArtwork = submittedArtworks[artwork.id];
     setSelectedId(artwork.id);
+    setFrameIndex(submittedArtwork ? frameIndexForId(submittedArtwork.frameId) : 0);
     setIsComposing(false);
     setSavedSubmission(null);
 
@@ -246,11 +271,18 @@ export function HomepageClient({ artworks }: Props) {
     };
 
     localStorage.setItem("hopper-gallery-submission", JSON.stringify(submission));
+    setSubmittedArtworks((current) => {
+      const next = { ...current, [submission.artworkId]: submission };
+      localStorage.setItem(SUBMISSIONS_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
     setSavedSubmission(submission);
+    setIsComposing(false);
+    setSelectedId(null);
   }
 
   return (
-    <main className="canvas-page">
+    <main className={`canvas-page ${selectedArtwork ? "is-focused" : ""}`}>
       <header className="canvas-masthead" aria-label="Gallery header">
         <div>
           <p>The Impressionist Museum</p>
@@ -270,6 +302,7 @@ export function HomepageClient({ artworks }: Props) {
         <section className="canvas-field" aria-label="Generated image canvas">
           {artworks.map((artwork, index) => {
             const isSelected = artwork.id === selectedArtwork?.id;
+            const submittedArtwork = submittedArtworks[artwork.id];
             const column = index % 5;
             const row = Math.floor(index / 5);
             const x = 520 + column * 560 + (row % 2) * 140;
@@ -289,6 +322,12 @@ export function HomepageClient({ artworks }: Props) {
               >
                 <span className="canvas-frame">
                   <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
+                  {submittedArtwork ? (
+                    <span
+                      key={submittedArtwork.frameId}
+                      className={framePreviewClassName(submittedArtwork.frameId)}
+                    />
+                  ) : null}
                 </span>
                 <span className="canvas-label">
                   <strong>{artwork.title || titleFromId(artwork.id)}</strong>
