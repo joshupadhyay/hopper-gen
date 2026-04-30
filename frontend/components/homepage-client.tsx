@@ -1,200 +1,411 @@
 "use client";
 
-import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import type { PublishedArtworkSummary } from "@/lib/types";
+import type { OutputGalleryImage } from "@/lib/output-gallery";
+import { cn } from "@/lib/utils";
 
 type Props = {
-  artworks: PublishedArtworkSummary[];
+  artworks: OutputGalleryImage[];
 };
 
-type PollStatus =
-  | { status: "idle" }
-  | { status: "pending"; message: string }
-  | { status: "complete"; imageUrl: string; width?: number; height?: number }
-  | { status: "failed"; error: string };
+type FrameTone = {
+  id: string;
+  name: string;
+};
 
-const POLL_INTERVAL_MS = 2000;
-const POLL_MAX_ATTEMPTS = 90;
+type DraftSubmission = {
+  artworkId: string;
+  frameId: string;
+  title: string;
+  author: string;
+  date: string;
+  description: string;
+};
+
+const FRAME_TONES: FrameTone[] = [
+  { id: "birch", name: "White birch" },
+  { id: "dark-wood", name: "Dark wood" },
+  { id: "gold-ornate", name: "Gold ornate" },
+  { id: "metal", name: "Metal" },
+  { id: "frameless", name: "Frameless" },
+];
+
+const DEFAULT_DESCRIPTION_LIMIT = 180;
+
+function modulo(index: number, length: number) {
+  return ((index % length) + length) % length;
+}
+
+function titleFromId(id: string) {
+  return id
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function formatToday() {
+  return new Intl.DateTimeFormat("en", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date());
+}
+
+function formatArtworkDate(date: Date | string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(date));
+}
+
+function framePosition(index: number, activeIndex: number) {
+  const raw = index - activeIndex;
+  if (raw > FRAME_TONES.length / 2) return raw - FRAME_TONES.length;
+  if (raw < -FRAME_TONES.length / 2) return raw + FRAME_TONES.length;
+  return raw;
+}
+
+function framePreviewClassName(frameId: string) {
+  return cn(
+    "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
+    frameId === "birch" &&
+      "-inset-8 border-[22px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+    frameId === "dark-wood" &&
+      "-inset-8 border-[22px] border-[#251912] shadow-[inset_0_0_0_3px_#6b4d31,inset_0_0_0_9px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
+    frameId === "gold-ornate" &&
+      "-inset-9 border-[24px] border-[#b9852c] shadow-[inset_0_0_0_5px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
+    frameId === "metal" &&
+      "-inset-7 border-[18px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_7px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
+    frameId === "frameless" && "hidden",
+  );
+}
 
 export function HomepageClient({ artworks }: Props) {
-  const [prompt, setPrompt] = useState("");
-  const [poll, setPoll] = useState<PollStatus>({ status: "idle" });
-  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef({
+    pointerId: 0,
+    isDragging: false,
+    startX: 0,
+    startY: 0,
+    scrollLeft: 0,
+    scrollTop: 0,
+  });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [frameIndex, setFrameIndex] = useState(0);
+  const [isComposing, setIsComposing] = useState(false);
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [description, setDescription] = useState("");
+  const [savedSubmission, setSavedSubmission] = useState<DraftSubmission | null>(null);
+  const [showFrameHint, setShowFrameHint] = useState(false);
+
+  const selectedArtwork = useMemo(
+    () => (selectedId ? artworks.find((artwork) => artwork.id === selectedId) ?? null : null),
+    [artworks, selectedId],
+  );
+  const activeFrame = FRAME_TONES[frameIndex];
+  const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
+  const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
+  const publishedDate = useMemo(formatToday, []);
 
   useEffect(() => {
-    return () => {
-      if (pollTimer.current) clearTimeout(pollTimer.current);
-    };
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    // Start visitors in the middle of the oversized field so movement works in every direction.
+    viewport.scrollTo({
+      left: Math.max(0, viewport.scrollWidth / 2 - viewport.clientWidth / 2),
+      top: Math.max(0, viewport.scrollHeight / 2 - viewport.clientHeight / 2),
+      behavior: "instant",
+    });
   }, []);
 
-  const buttonLabel = useMemo(() => {
-    if (poll.status === "pending") return poll.message;
-    if (poll.status === "complete") return "Generate another";
-    return "Generate";
-  }, [poll]);
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!selectedArtwork) return;
 
-  const isBusy = poll.status === "pending";
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.isContentEditable;
 
-  function scheduleNextPoll(callId: string, attempt: number) {
-    pollTimer.current = setTimeout(() => pollStatus(callId, attempt + 1), POLL_INTERVAL_MS);
-  }
+      if (isTyping) return;
 
-  async function pollStatus(callId: string, attempt: number) {
-    if (attempt > POLL_MAX_ATTEMPTS) {
-      setPoll({ status: "failed", error: "Generation timed out." });
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length));
+      }
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length));
+      }
+
+      if (event.key === "Enter") {
+        event.preventDefault();
+        setIsComposing(true);
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsComposing(false);
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedArtwork]);
+
+  useEffect(() => {
+    if (!selectedArtwork || isComposing) {
+      setShowFrameHint(false);
       return;
     }
 
-    try {
-      const response = await fetch(`/api/generations/${callId}`, { cache: "no-store" });
-      const data = (await response.json()) as
-        | { status: "pending" }
-        | { status: "complete"; imageUrl: string; width?: number; height?: number }
-        | { status: "failed"; error?: string };
+    setShowFrameHint(true);
+    const timer = window.setTimeout(() => setShowFrameHint(false), 4000);
 
-      if (data.status === "complete") {
-        setPoll({
-          status: "complete",
-          imageUrl: data.imageUrl,
-          width: data.width,
-          height: data.height,
-        });
-        return;
-      }
+    return () => window.clearTimeout(timer);
+  }, [selectedArtwork, isComposing]);
 
-      if (data.status === "failed") {
-        setPoll({ status: "failed", error: data.error ?? "Generation failed." });
-        return;
-      }
+  function focusArtwork(artwork: OutputGalleryImage) {
+    const viewport = viewportRef.current;
+    const node = document.querySelector<HTMLElement>(`[data-artwork-id="${artwork.id}"]`);
+    setSelectedId(artwork.id);
+    setIsComposing(false);
+    setSavedSubmission(null);
 
-      const message =
-        attempt < 3 ? "Warming up model" : attempt < 10 ? "Generating image" : "Rendering result";
-      setPoll({ status: "pending", message });
-      scheduleNextPoll(callId, attempt);
-    } catch {
-      setPoll({ status: "failed", error: "Unable to reach the studio service." });
-    }
+    if (!viewport || !node) return;
+
+    const targetLeft = node.offsetLeft + node.offsetWidth / 2 - viewport.clientWidth / 2;
+    const targetTop = node.offsetTop + node.offsetHeight / 2 - viewport.clientHeight / 2;
+
+    // The focused overlay is fixed; we scroll the clicked canvas item underneath it first.
+    viewport.scrollTo({
+      left: Math.max(0, targetLeft),
+      top: Math.max(0, targetTop),
+      behavior: "smooth",
+    });
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pollTimer.current) clearTimeout(pollTimer.current);
-    setPoll({ status: "pending", message: "Warming up model" });
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest(".canvas-artwork")) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
 
-    try {
-      const runName = crypto.randomUUID();
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt, runName }),
-      });
+    // Dragging empty canvas pans; artwork buttons keep normal clicks for focusing.
+    dragRef.current = {
+      pointerId: event.pointerId,
+      isDragging: true,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: viewport.scrollLeft,
+      scrollTop: viewport.scrollTop,
+    };
+    viewport.setPointerCapture(event.pointerId);
+  }
 
-      const data = (await response.json()) as
-        | { callId: string; runName: string }
-        | { error: string };
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const viewport = viewportRef.current;
+    const drag = dragRef.current;
+    if (!viewport || !drag.isDragging || drag.pointerId !== event.pointerId) return;
 
-      if (!response.ok || !("callId" in data)) {
-        const error = "error" in data ? data.error : "Unable to start generation.";
-        setPoll({ status: "failed", error });
-        return;
-      }
+    viewport.scrollLeft = drag.scrollLeft - (event.clientX - drag.startX);
+    viewport.scrollTop = drag.scrollTop - (event.clientY - drag.startY);
+  }
 
-      pollStatus(data.callId, 0);
-    } catch {
-      setPoll({ status: "failed", error: "Unable to reach the studio service." });
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const viewport = viewportRef.current;
+    if (viewport?.hasPointerCapture(event.pointerId)) {
+      viewport.releasePointerCapture(event.pointerId);
     }
+    dragRef.current.isDragging = false;
+  }
+
+  function connectTwitter() {
+    setAuthor("@hopper_guest");
+  }
+
+  function submitDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedArtwork) return;
+
+    // Local storage is a temporary stand-in for the eventual Modal volume + Postgres write.
+    const submission: DraftSubmission = {
+      artworkId: selectedArtwork.id,
+      frameId: activeFrame.id,
+      title: title.trim() || "Untitled",
+      author: author.trim() || "anonymous",
+      date: publishedDate,
+      description: description.trim(),
+    };
+
+    localStorage.setItem("hopper-gallery-submission", JSON.stringify(submission));
+    setSavedSubmission(submission);
   }
 
   return (
-    <main className="home-shell">
-      <section className="hero-panel">
-        <p className="eyebrow">Hopper Studio</p>
-        <h1>Quiet paintings from a single line of text.</h1>
-        <p className="lede">
-          Describe the scene. The studio handles the Hopper framing, light, and
-          fixed composition settings behind the curtain.{" "}
-          <a
-            className="lede-link"
-            href="https://www.joshupadhyay.xyz/blog/serving-a-fine-tuned-image-model"
-            target="_blank"
-            rel="noreferrer"
-          >
-            How it&rsquo;s built
-          </a>
-          .
-        </p>
-
-        <form className="prompt-form" onSubmit={onSubmit}>
-          <label className="sr-only" htmlFor="prompt">
-            Describe your artwork
-          </label>
-          <textarea
-            id="prompt"
-            name="prompt"
-            placeholder="A diner at dawn with rain on the windows"
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            rows={5}
-            maxLength={400}
-          />
-          <div className="prompt-actions">
-            <button className="primary-button" type="submit" disabled={isBusy}>
-              {buttonLabel}
-            </button>
-            <span className="hint">Prompt only. No visible settings in v1.</span>
-          </div>
-        </form>
-
-        {poll.status === "failed" ? <p className="form-error">{poll.error}</p> : null}
-
-        {poll.status === "complete" ? (
-          <figure className="result-figure">
-            <img
-              className="result-image"
-              src={poll.imageUrl}
-              alt={prompt || "Generated artwork"}
-            />
-            <figcaption>
-              {poll.width && poll.height ? `${poll.width} × ${poll.height}` : null}
-            </figcaption>
-          </figure>
-        ) : null}
-      </section>
-
-      <section className="gallery-panel" aria-label="Published artworks">
-        <div className="gallery-header">
-          <p className="eyebrow">Published Works</p>
-          <p className="gallery-copy">
-            Recent pieces from the public gallery. Each opens into a framed
-            detail view with a shareable permalink.
-          </p>
+    <main className="canvas-page">
+      <header className="canvas-masthead" aria-label="Gallery header">
+        <div>
+          <p>The Impressionist Museum</p>
+          <span>Generated archive</span>
         </div>
+        <div className="edition-mark">Edition No. 001</div>
+      </header>
 
-        <div className="gallery-field">
-          <div className="gallery-track">
-            {[...artworks, ...artworks].map((artwork, index) => (
-              <Link
-                key={`${artwork.slug}-${index}`}
-                className="gallery-card"
-                href={`/artwork/${artwork.slug}`}
+      <div
+        ref={viewportRef}
+        className="infinite-viewport"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <section className="canvas-field" aria-label="Generated image canvas">
+          {artworks.map((artwork, index) => {
+            const isSelected = artwork.id === selectedArtwork?.id;
+            const column = index % 5;
+            const row = Math.floor(index / 5);
+            const x = 520 + column * 560 + (row % 2) * 140;
+            const y = 440 + row * 610 + (column % 2) * 110;
+
+            return (
+              <button
+                key={artwork.id}
+                type="button"
+                className={`canvas-artwork ${isSelected ? "is-selected" : ""}`}
+                data-artwork-id={artwork.id}
+                style={{
+                  left: `${x}px`,
+                  top: `${y}px`,
+                }}
+                onClick={() => focusArtwork(artwork)}
               >
-                <div
-                  className="gallery-thumb"
-                  style={{
-                    backgroundImage: `url(/artwork/${artwork.slug}/image)`,
-                  }}
-                />
-                <div className="gallery-meta">
-                  <strong>{artwork.title}</strong>
-                  <span>{artwork.attribution}</span>
-                </div>
-              </Link>
-            ))}
+                <span className="canvas-frame">
+                  <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
+                </span>
+                <span className="canvas-label">
+                  <strong>{artwork.title || titleFromId(artwork.id)}</strong>
+                  <span>{formatArtworkDate(artwork.date)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </section>
+      </div>
+
+      {selectedArtwork ? (
+        <aside className={`focus-workflow ${isComposing ? "is-composing" : ""}`}>
+          <div className="focus-stage">
+            <div className="frame-carousel" aria-label="Frame selector">
+              <button
+                type="button"
+                className="frame-side frame-side-left"
+                onClick={() => setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length))}
+                aria-label={`${previousFrame.name} frame`}
+              >
+                <span className={framePreviewClassName(previousFrame.id)} />
+              </button>
+
+              <button
+                type="button"
+                className="frame-choice is-active"
+                onClick={() => setIsComposing(true)}
+                aria-label={`${activeFrame.name} frame`}
+              >
+                <span className="fixed-artwork-preview">
+                  <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                  <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="frame-side frame-side-right"
+                onClick={() => setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length))}
+                aria-label={`${nextFrame.name} frame`}
+              >
+                <span className={framePreviewClassName(nextFrame.id)} />
+              </button>
+            </div>
+            <div className="frame-instruction">
+              <p className={showFrameHint ? "" : "is-hidden"}>
+                Use the arrow keys to select a frame.
+              </p>
+              <strong>{activeFrame.name}</strong>
+            </div>
           </div>
-        </div>
-      </section>
+
+          <form className="museum-card" onSubmit={submitDraft}>
+            <div className="museum-card-head">
+              <span>Submission card</span>
+              <button type="button" onClick={() => setIsComposing(false)}>
+                Back
+              </button>
+            </div>
+
+            <label>
+              <span>Title</span>
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder={selectedArtwork.title}
+                maxLength={90}
+              />
+            </label>
+
+            <label>
+              <span>By</span>
+              <div className="author-row">
+                <input
+                  value={author}
+                  onChange={(event) => setAuthor(event.target.value)}
+                  placeholder="anonymous"
+                  maxLength={40}
+                />
+                <button type="button" onClick={connectTwitter}>
+                  X / Twitter
+                </button>
+              </div>
+            </label>
+
+            <label>
+              <span>Date</span>
+              <input value={publishedDate} readOnly />
+            </label>
+
+            <label>
+              <span>Description</span>
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="A quiet one or two sentence note for the archive."
+                maxLength={DEFAULT_DESCRIPTION_LIMIT}
+                rows={4}
+              />
+            </label>
+
+            <div className="museum-card-foot">
+              <span>
+                {description.length}/{DEFAULT_DESCRIPTION_LIMIT}
+              </span>
+              <button type="submit">Submit</button>
+            </div>
+
+            {savedSubmission ? (
+              <p className="saved-note">
+                Saved locally as {savedSubmission.title} by {savedSubmission.author}.
+              </p>
+            ) : null}
+          </form>
+        </aside>
+      ) : null}
     </main>
   );
 }

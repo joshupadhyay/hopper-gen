@@ -1,0 +1,101 @@
+import { readdir, stat } from "node:fs/promises";
+import { basename, extname, relative, resolve, sep } from "node:path";
+
+export type OutputGalleryRecord = {
+  id: string;
+  title: string;
+  date: string;
+  relativePath: string;
+  imageUrl: string;
+};
+
+export type OutputGalleryImage = OutputGalleryRecord;
+
+export function outputImagesRoot() {
+  const cwd = process.cwd();
+
+  // Next commands run from either the repo root or frontend/, so resolve both.
+  if (basename(cwd) === "frontend") {
+    return resolve(cwd, "..", "outputs");
+  }
+
+  return resolve(cwd, "outputs");
+}
+
+function toPosixPath(path: string) {
+  return path.split(sep).join("/");
+}
+
+function titleFromPath(relativePath: string) {
+  const fileName = basename(relativePath, extname(relativePath));
+
+  return fileName
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function idFromPath(relativePath: string) {
+  return relativePath
+    .replace(/\.png$/i, "")
+    .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+}
+
+function imageUrlFromPath(relativePath: string) {
+  return `/api/output-images/${relativePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/")}`;
+}
+
+async function collectPngFiles(directory: string, root = directory): Promise<OutputGalleryRecord[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const records = await Promise.all(
+    entries.map(async (entry) => {
+      const fullPath = resolve(directory, entry.name);
+
+      if (entry.isDirectory()) {
+        return collectPngFiles(fullPath, root);
+      }
+
+      if (!entry.isFile() || extname(entry.name).toLowerCase() !== ".png") {
+        return [];
+      }
+
+      const fileStat = await stat(fullPath);
+      const relativePath = toPosixPath(relative(root, fullPath));
+
+      // Keep the client contract URL-based; raw filesystem paths never cross the boundary.
+      return [
+        {
+          id: idFromPath(relativePath),
+          title: titleFromPath(relativePath),
+          date: fileStat.mtime.toISOString(),
+          relativePath,
+          imageUrl: imageUrlFromPath(relativePath),
+        },
+      ];
+    }),
+  );
+
+  return records.flat();
+}
+
+export async function getOutputGallery(): Promise<OutputGalleryRecord[]> {
+  try {
+    const records = await collectPngFiles(outputImagesRoot());
+
+    return records.sort(
+      (first, second) => new Date(second.date).getTime() - new Date(first.date).getTime(),
+    );
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+
+    throw error;
+  }
+}
