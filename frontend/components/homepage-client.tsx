@@ -145,6 +145,7 @@ export function HomepageClient({ artworks }: Props) {
   const [author, setAuthor] = useState("");
   const [savedSubmission, setSavedSubmission] = useState<DraftSubmission | null>(null);
   const [showFrameHint, setShowFrameHint] = useState(false);
+  const [isTwitterConnectPending, setIsTwitterConnectPending] = useState(false);
   const [submittedArtworks, setSubmittedArtworks] = useState<Record<string, DraftSubmission>>({});
 
   const selectedArtwork = useMemo(
@@ -275,8 +276,23 @@ export function HomepageClient({ artworks }: Props) {
     dragRef.current.isDragging = false;
   }
 
-  function connectTwitter() {
-    setAuthor("@hopper_guest");
+  async function connectTwitter() {
+    setIsTwitterConnectPending(true);
+    try {
+      const response = await fetch("/api/auth/twitter/start", { method: "POST" });
+      const payload = (await response.json()) as { authUrl?: string; fallbackHandle?: string };
+
+      if (payload.authUrl) {
+        window.location.assign(payload.authUrl);
+        return;
+      }
+
+      setAuthor(payload.fallbackHandle ?? "@hopper_guest");
+    } catch {
+      setAuthor("@hopper_guest");
+    } finally {
+      setIsTwitterConnectPending(false);
+    }
   }
 
   function submitDraft(event: FormEvent<HTMLFormElement>) {
@@ -293,7 +309,6 @@ export function HomepageClient({ artworks }: Props) {
       prompt: selectedArtwork.prompt,
     };
 
-    localStorage.setItem("hopper-gallery-submission", JSON.stringify(submission));
     setSubmittedArtworks((current) => {
       const next = { ...current, [submission.artworkId]: submission };
       localStorage.setItem(SUBMISSIONS_STORAGE_KEY, JSON.stringify(next));
@@ -431,8 +446,8 @@ export function HomepageClient({ artworks }: Props) {
                   placeholder="anonymous"
                   maxLength={40}
                 />
-                <button type="button" onClick={connectTwitter}>
-                  X / Twitter
+                <button type="button" onClick={connectTwitter} disabled={isTwitterConnectPending}>
+                  {isTwitterConnectPending ? "Connecting..." : "X / Twitter"}
                 </button>
               </div>
             </label>
@@ -443,7 +458,11 @@ export function HomepageClient({ artworks }: Props) {
             </label>
 
             <div className="museum-card-foot">
-              <span>{selectedArtwork.prompt ? "Prompt saved with image" : "Prompt metadata pending"}</span>
+              <span className="metadata-note">
+                {selectedArtwork.prompt
+                  ? "Prompt metadata included with image."
+                  : "Prompt metadata pending."}
+              </span>
               <button type="submit">Submit</button>
             </div>
 
