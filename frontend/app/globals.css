@@ -252,11 +252,11 @@ img {
 }
 
 .focus-workflow.is-composing .focus-stage {
-  transform: translate(calc(-50% - 21vw), -50%) scale(0.88);
+  transform: translate(calc(-50% - 23vw), -50%);
 }
 
 .focus-workflow.is-composing .frame-choice {
-  width: min(36vw, 380px);
+  width: min(46vw, 640px);
 }
 
 .focus-workflow.is-composing .frame-choice:not(.is-active) {
@@ -304,6 +304,10 @@ img {
 
 .fixed-artwork-preview.has-active-frame {
   box-shadow: 0 34px 76px rgba(33, 28, 24, 0.18);
+}
+
+.focus-workflow.is-composing .fixed-artwork-preview {
+  width: min(42vw, 620px);
 }
 
 .fixed-artwork-preview img {
@@ -444,12 +448,16 @@ img {
   top: 50%;
   right: clamp(1.25rem, 5vw, 5rem);
   display: grid;
-  gap: 0.9rem;
-  width: min(100%, 400px);
-  padding: 1.15rem 1.2rem 1.25rem;
-  border: 1px solid rgba(23, 21, 19, 0.12);
-  background: #fffefa;
-  box-shadow: 0 24px 70px rgba(33, 28, 24, 0.12);
+  gap: 1.15rem;
+  width: min(100%, 460px);
+  padding: 1.85rem 1.95rem 1.75rem;
+  border: 1px solid rgba(23, 21, 19, 0.1);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.68), rgba(255, 250, 240, 0.24)),
+    #fffef9;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.75) inset,
+    0 26px 72px rgba(33, 28, 24, 0.14);
   opacity: 0;
   pointer-events: none;
   transform: translate(1rem, -50%);
@@ -478,30 +486,44 @@ img {
 }
 
 .museum-card-head span {
-  font-size: 0.73rem;
-  letter-spacing: 0.18em;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
 }
 
 .museum-card label {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.42rem;
 }
 
 .museum-card label > span {
-  font-weight: 600;
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .museum-card input,
 .museum-card textarea {
   width: 100%;
-  border: 1px solid rgba(23, 21, 19, 0.14);
+  border: 1px solid rgba(23, 21, 19, 0.12);
   border-radius: 0;
-  background: #fffefa;
+  background: rgba(255, 254, 249, 0.72);
   color: #171513;
-  font: inherit;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 1.14rem;
   line-height: 1.45;
-  padding: 0.72rem 0.78rem;
+  padding: 0.78rem 0.92rem;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.museum-card input:focus,
+.museum-card textarea:focus {
+  border-color: rgba(23, 21, 19, 0.34);
+  box-shadow: 0 0 0 3px rgba(23, 21, 19, 0.05);
+  outline: none;
 }
 
 .museum-card textarea {
@@ -514,14 +536,32 @@ img {
   color: #fffdf7;
   cursor: pointer;
   font: inherit;
-  padding: 0.68rem 0.82rem;
+  padding: 0.78rem 0.98rem;
   white-space: nowrap;
 }
 
 .museum-card-head button,
 .author-row button {
-  background: #fffefa;
+  background: rgba(255, 254, 249, 0.72);
   color: #171513;
+}
+
+.museum-card-head button {
+  padding: 0.72rem 1.02rem;
+}
+
+.x-connect-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.35rem;
+  align-self: stretch;
+  padding: 0;
+}
+
+.x-connect-button svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .museum-card-foot span,

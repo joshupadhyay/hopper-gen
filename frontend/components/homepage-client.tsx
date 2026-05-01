@@ -458,15 +458,26 @@ export function HomepageClient({ artworks }: Props) {
                   placeholder="anonymous"
                   maxLength={40}
                 />
-                <button type="button" onClick={connectTwitter} disabled={isTwitterConnectPending}>
-                  {isTwitterConnectPending ? "Connecting..." : "X / Twitter"}
+                <button
+                  type="button"
+                  className="x-connect-button"
+                  onClick={connectTwitter}
+                  disabled={isTwitterConnectPending}
+                  aria-label="Connect X account"
+                  title="Connect X account"
+                >
+                  {isTwitterConnectPending ? (
+                    <span aria-hidden="true">...</span>
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M13.8 10.5 21.1 2h-1.7l-6.3 7.4L8 2H2.2l7.7 11.1L2.2 22h1.7l6.7-7.8 5.4 7.8h5.8l-8-11.5Zm-2.4 2.8-.8-1.1L4.4 3.3h2.8l5 7.2.8 1.1 6.5 9.2h-2.8l-5.3-7.5Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  )}
                 </button>
               </div>
-            </label>
-
-            <label>
-              <span>Date</span>
-              <input value={publishedDate} readOnly />
             </label>
 
             <div className="museum-card-foot">
