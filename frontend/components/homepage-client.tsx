@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import type { OutputGalleryImage } from "@/lib/output-gallery";
@@ -33,6 +34,7 @@ const FRAME_TONES: FrameTone[] = [
 
 const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
 const FOCUS_SCROLL_DURATION_MS = 760;
+const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -321,12 +323,19 @@ export function HomepageClient({ artworks }: Props) {
 
   return (
     <main className={`canvas-page ${selectedArtwork ? "is-focused" : ""}`}>
-      <header className="canvas-masthead" aria-label="Gallery header">
+      <header className="site-header" aria-label="Site header">
         <div>
-          <p>The Impressionist Museum</p>
+          <Link href="/" className="site-brand">
+            The Impressionist Museum
+          </Link>
           <span>Generated archive</span>
         </div>
-        <div className="edition-mark">Edition No. 001</div>
+        <nav className="site-nav" aria-label="Primary navigation">
+          <a href={PERSONAL_SITE_URL} target="_blank" rel="noreferrer">
+            Josh Upadhyay
+          </a>
+          <Link href="/about">About</Link>
+        </nav>
       </header>
 
       <div
