@@ -216,6 +216,7 @@ img {
 .canvas-label {
   display: grid;
   gap: 0.15rem;
+  margin-top: 1.35rem;
   padding-left: 0.25rem;
 }
 
