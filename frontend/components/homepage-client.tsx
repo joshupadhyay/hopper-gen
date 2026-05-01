@@ -73,13 +73,13 @@ function framePreviewClassName(frameId: string) {
   return cn(
     "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
     frameId === "birch" &&
-      "-inset-8 border-[22px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+      "-inset-[22px] border-[22px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
     frameId === "dark-wood" &&
-      "-inset-8 border-[22px] border-[#251912] shadow-[inset_0_0_0_3px_#6b4d31,inset_0_0_0_9px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
+      "-inset-[22px] border-[22px] border-[#251912] shadow-[inset_0_0_0_3px_#6b4d31,inset_0_0_0_9px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
     frameId === "gold-ornate" &&
-      "-inset-9 border-[24px] border-[#b9852c] shadow-[inset_0_0_0_5px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
+      "-inset-[24px] border-[24px] border-[#b9852c] shadow-[inset_0_0_0_5px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
     frameId === "metal" &&
-      "-inset-7 border-[18px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_7px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
+      "-inset-[18px] border-[18px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_7px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
     frameId === "frameless" && "hidden",
   );
 }
@@ -358,7 +358,14 @@ export function HomepageClient({ artworks }: Props) {
                 }}
                 onClick={() => focusArtwork(artwork)}
               >
-                <span className="canvas-frame">
+                <span
+                  className={cn(
+                    "canvas-frame",
+                    submittedArtwork?.frameId &&
+                      submittedArtwork.frameId !== "frameless" &&
+                      "has-applied-frame",
+                  )}
+                >
                   <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
                   {submittedArtwork ? (
                     <span
@@ -396,7 +403,12 @@ export function HomepageClient({ artworks }: Props) {
                 onClick={() => setIsComposing(true)}
                 aria-label={`${activeFrame.name} frame`}
               >
-                <span className="fixed-artwork-preview">
+                <span
+                  className={cn(
+                    "fixed-artwork-preview",
+                    activeFrame.id !== "frameless" && "has-active-frame",
+                  )}
+                >
                   <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
                   <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
                 </span>
@@ -446,15 +458,26 @@ export function HomepageClient({ artworks }: Props) {
                   placeholder="anonymous"
                   maxLength={40}
                 />
-                <button type="button" onClick={connectTwitter} disabled={isTwitterConnectPending}>
-                  {isTwitterConnectPending ? "Connecting..." : "X / Twitter"}
+                <button
+                  type="button"
+                  className="x-connect-button"
+                  onClick={connectTwitter}
+                  disabled={isTwitterConnectPending}
+                  aria-label="Connect X account"
+                  title="Connect X account"
+                >
+                  {isTwitterConnectPending ? (
+                    <span aria-hidden="true">...</span>
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M13.8 10.5 21.1 2h-1.7l-6.3 7.4L8 2H2.2l7.7 11.1L2.2 22h1.7l6.7-7.8 5.4 7.8h5.8l-8-11.5Zm-2.4 2.8-.8-1.1L4.4 3.3h2.8l5 7.2.8 1.1 6.5 9.2h-2.8l-5.3-7.5Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  )}
                 </button>
               </div>
-            </label>
-
-            <label>
-              <span>Date</span>
-              <input value={publishedDate} readOnly />
             </label>
 
             <div className="museum-card-foot">
