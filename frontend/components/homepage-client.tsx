@@ -24,6 +24,19 @@ type DraftSubmission = {
   prompt: string | null;
 };
 
+type CanvasChunk = {
+  x: number;
+  y: number;
+  key: string;
+};
+
+type CanvasArtworkPlacement = {
+  key: string;
+  artwork: OutputGalleryImage;
+  x: number;
+  y: number;
+};
+
 const FRAME_TONES: FrameTone[] = [
   { id: "birch", name: "White birch" },
   { id: "dark-wood", name: "Dark wood" },
@@ -32,11 +45,20 @@ const FRAME_TONES: FrameTone[] = [
   { id: "frameless", name: "Frameless" },
 ];
 
+const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
 const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
 const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 const HEADER_HIDE_DELAY_MS = 4800;
 const HEADER_REVEAL_ZONE_PX = 96;
+const CANVAS_SIZE = 160000;
+const CANVAS_ORIGIN = CANVAS_SIZE / 2;
+const CHUNK_WIDTH = 1800;
+const CHUNK_HEIGHT = 1400;
+const CHUNK_BUFFER = 1;
+const IMAGES_PER_CHUNK = 8;
+const CHUNK_COLUMNS = 4;
+const CHUNK_ROWS = 2;
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -104,6 +126,94 @@ function readStoredSubmissions() {
   }
 }
 
+function createLayoutSeed() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function readLayoutSeed() {
+  if (typeof window === "undefined") return null;
+
+  const storedSeed = window.localStorage.getItem(LAYOUT_SEED_STORAGE_KEY);
+  if (storedSeed) return storedSeed;
+
+  const nextSeed = createLayoutSeed();
+  window.localStorage.setItem(LAYOUT_SEED_STORAGE_KEY, nextSeed);
+  return nextSeed;
+}
+
+function hashString(value: string) {
+  let hash = 2166136261;
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return hash >>> 0;
+}
+
+function seededUnit(seed: string) {
+  return hashString(seed) / 2 ** 32;
+}
+
+function chunkKey(chunkX: number, chunkY: number) {
+  return `${chunkX}:${chunkY}`;
+}
+
+function getVisibleChunks(viewport: HTMLDivElement): CanvasChunk[] {
+  const bufferX = CHUNK_WIDTH * CHUNK_BUFFER;
+  const bufferY = CHUNK_HEIGHT * CHUNK_BUFFER;
+  const worldLeft = viewport.scrollLeft - CANVAS_ORIGIN - bufferX;
+  const worldTop = viewport.scrollTop - CANVAS_ORIGIN - bufferY;
+  const worldRight = viewport.scrollLeft + viewport.clientWidth - CANVAS_ORIGIN + bufferX;
+  const worldBottom = viewport.scrollTop + viewport.clientHeight - CANVAS_ORIGIN + bufferY;
+  const startX = Math.floor(worldLeft / CHUNK_WIDTH);
+  const endX = Math.floor(worldRight / CHUNK_WIDTH);
+  const startY = Math.floor(worldTop / CHUNK_HEIGHT);
+  const endY = Math.floor(worldBottom / CHUNK_HEIGHT);
+  const chunks: CanvasChunk[] = [];
+
+  for (let y = startY; y <= endY; y += 1) {
+    for (let x = startX; x <= endX; x += 1) {
+      chunks.push({ x, y, key: chunkKey(x, y) });
+    }
+  }
+
+  return chunks;
+}
+
+function buildChunkPlacements(
+  artworks: OutputGalleryImage[],
+  layoutSeed: string | null,
+  chunks: CanvasChunk[],
+) {
+  if (!layoutSeed || artworks.length === 0) return [];
+
+  return chunks.flatMap((chunk) => {
+    return Array.from({ length: IMAGES_PER_CHUNK }, (_, slot): CanvasArtworkPlacement => {
+      const artworkIndex = hashString(`${layoutSeed}:${chunk.key}:${slot}:artwork`) % artworks.length;
+      const artwork = artworks[artworkIndex];
+      const col = slot % CHUNK_COLUMNS;
+      const row = Math.floor(slot / CHUNK_COLUMNS) % CHUNK_ROWS;
+      const cellWidth = CHUNK_WIDTH / CHUNK_COLUMNS;
+      const cellHeight = CHUNK_HEIGHT / CHUNK_ROWS;
+      const jitterX = seededUnit(`${layoutSeed}:${chunk.key}:${slot}:x`) * cellWidth * 0.46;
+      const jitterY = seededUnit(`${layoutSeed}:${chunk.key}:${slot}:y`) * cellHeight * 0.44;
+
+      return {
+        key: `${chunk.key}:${slot}:${artwork.id}`,
+        artwork,
+        x: CANVAS_ORIGIN + chunk.x * CHUNK_WIDTH + col * cellWidth + cellWidth * 0.18 + jitterX,
+        y: CANVAS_ORIGIN + chunk.y * CHUNK_HEIGHT + row * cellHeight + cellHeight * 0.14 + jitterY,
+      };
+    });
+  });
+}
+
 function easeInOutCubic(progress: number) {
   return progress < 0.5
     ? 4 * progress * progress * progress
@@ -144,7 +254,10 @@ export function HomepageClient({ artworks }: Props) {
     scrollTop: 0,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedTileKey, setSelectedTileKey] = useState<string | null>(null);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const [layoutSeed, setLayoutSeed] = useState<string | null>(null);
+  const [visibleChunks, setVisibleChunks] = useState<CanvasChunk[]>([]);
   const [frameIndex, setFrameIndex] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
   const [title, setTitle] = useState("");
@@ -158,21 +271,36 @@ export function HomepageClient({ artworks }: Props) {
     () => (selectedId ? artworks.find((artwork) => artwork.id === selectedId) ?? null : null),
     [artworks, selectedId],
   );
+  const canvasPlacements = useMemo(
+    () => buildChunkPlacements(artworks, layoutSeed, visibleChunks),
+    [artworks, layoutSeed, visibleChunks],
+  );
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
   const publishedDate = useMemo(formatToday, []);
 
+  function updateVisibleChunks() {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    // Future DB/API version: request these chunk coordinates from /api/gallery/chunk.
+    setVisibleChunks(getVisibleChunks(viewport));
+  }
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
 
-    // Start visitors in the middle of the oversized field so movement works in every direction.
+    setLayoutSeed(readLayoutSeed());
+
+    // Start visitors near world-space 0,0 with room to pan in every direction.
     viewport.scrollTo({
-      left: Math.max(0, viewport.scrollWidth / 2 - viewport.clientWidth / 2),
-      top: Math.max(0, viewport.scrollHeight / 2 - viewport.clientHeight / 2),
+      left: Math.max(0, CANVAS_ORIGIN - viewport.clientWidth / 2),
+      top: Math.max(0, CANVAS_ORIGIN - viewport.clientHeight / 2),
       behavior: "instant",
     });
+    requestAnimationFrame(updateVisibleChunks);
   }, []);
 
   useEffect(() => {
@@ -241,6 +369,7 @@ export function HomepageClient({ artworks }: Props) {
         event.preventDefault();
         setIsComposing(false);
         setSelectedId(null);
+        setSelectedTileKey(null);
       }
     }
 
@@ -260,16 +389,16 @@ export function HomepageClient({ artworks }: Props) {
     return () => window.clearTimeout(timer);
   }, [selectedArtwork, isComposing]);
 
-  function focusArtwork(artwork: OutputGalleryImage) {
+  function focusArtwork(placement: CanvasArtworkPlacement, node: HTMLElement) {
     const viewport = viewportRef.current;
-    const node = document.querySelector<HTMLElement>(`[data-artwork-id="${artwork.id}"]`);
-    const submittedArtwork = submittedArtworks[artwork.id];
-    setSelectedId(artwork.id);
+    const submittedArtwork = submittedArtworks[placement.artwork.id];
+    setSelectedId(placement.artwork.id);
+    setSelectedTileKey(placement.key);
     setFrameIndex(submittedArtwork ? frameIndexForId(submittedArtwork.frameId) : 0);
     setIsComposing(false);
     setSavedSubmission(null);
 
-    if (!viewport || !node) return;
+    if (!viewport) return;
 
     const targetLeft = node.offsetLeft + node.offsetWidth / 2 - viewport.clientWidth / 2;
     const targetTop = node.offsetTop + node.offsetHeight / 2 - viewport.clientHeight / 2;
@@ -354,6 +483,7 @@ export function HomepageClient({ artworks }: Props) {
     setSavedSubmission(submission);
     setIsComposing(false);
     setSelectedId(null);
+    setSelectedTileKey(null);
   }
 
   return (
@@ -383,27 +513,26 @@ export function HomepageClient({ artworks }: Props) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onScroll={updateVisibleChunks}
       >
         <section className="canvas-field" aria-label="Generated image canvas">
-          {artworks.map((artwork, index) => {
-            const isSelected = artwork.id === selectedArtwork?.id;
+          {canvasPlacements.map((placement) => {
+            const artwork = placement.artwork;
+            const isSelected = placement.key === selectedTileKey;
             const submittedArtwork = submittedArtworks[artwork.id];
-            const column = index % 5;
-            const row = Math.floor(index / 5);
-            const x = 520 + column * 560 + (row % 2) * 140;
-            const y = 440 + row * 610 + (column % 2) * 110;
 
             return (
               <button
-                key={artwork.id}
+                key={placement.key}
                 type="button"
                 className={`canvas-artwork ${isSelected ? "is-selected" : ""}`}
                 data-artwork-id={artwork.id}
+                data-canvas-key={placement.key}
                 style={{
-                  left: `${x}px`,
-                  top: `${y}px`,
+                  left: `${placement.x}px`,
+                  top: `${placement.y}px`,
                 }}
-                onClick={() => focusArtwork(artwork)}
+                onClick={(event) => focusArtwork(placement, event.currentTarget)}
               >
                 <span
                   className={cn(
