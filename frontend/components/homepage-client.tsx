@@ -35,6 +35,8 @@ const FRAME_TONES: FrameTone[] = [
 const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
 const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
+const HEADER_HIDE_DELAY_MS = 4800;
+const HEADER_REVEAL_ZONE_PX = 96;
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -132,6 +134,7 @@ function scrollViewportTo(viewport: HTMLDivElement, left: number, top: number) {
 
 export function HomepageClient({ artworks }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const headerTimerRef = useRef<number | null>(null);
   const dragRef = useRef({
     pointerId: 0,
     isDragging: false,
@@ -141,6 +144,7 @@ export function HomepageClient({ artworks }: Props) {
     scrollTop: 0,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [frameIndex, setFrameIndex] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
   const [title, setTitle] = useState("");
@@ -173,6 +177,37 @@ export function HomepageClient({ artworks }: Props) {
 
   useEffect(() => {
     setSubmittedArtworks(readStoredSubmissions());
+  }, []);
+
+  useEffect(() => {
+    function clearHeaderTimer() {
+      if (headerTimerRef.current) {
+        window.clearTimeout(headerTimerRef.current);
+      }
+    }
+
+    // The header should feel discoverable, not sticky: reveal near the top, then drift away.
+    function scheduleHeaderHide() {
+      clearHeaderTimer();
+      headerTimerRef.current = window.setTimeout(() => {
+        setIsHeaderVisible(false);
+      }, HEADER_HIDE_DELAY_MS);
+    }
+
+    function onMouseMove(event: MouseEvent) {
+      if (event.clientY <= HEADER_REVEAL_ZONE_PX) {
+        setIsHeaderVisible(true);
+        scheduleHeaderHide();
+      }
+    }
+
+    scheduleHeaderHide();
+    window.addEventListener("mousemove", onMouseMove);
+
+    return () => {
+      clearHeaderTimer();
+      window.removeEventListener("mousemove", onMouseMove);
+    };
   }, []);
 
   useEffect(() => {
@@ -323,7 +358,10 @@ export function HomepageClient({ artworks }: Props) {
 
   return (
     <main className={`canvas-page ${selectedArtwork ? "is-focused" : ""}`}>
-      <header className="site-header" aria-label="Site header">
+      <header
+        className={cn("site-header", !isHeaderVisible && "is-hidden")}
+        aria-label="Site header"
+      >
         <div>
           <Link href="/" className="site-brand">
             The Impressionist Museum
