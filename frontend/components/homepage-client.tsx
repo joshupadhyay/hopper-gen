@@ -520,6 +520,8 @@ export function HomepageClient({ artworks }: Props) {
             const artwork = placement.artwork;
             const isSelected = placement.key === selectedTileKey;
             const submittedArtwork = submittedArtworks[artwork.id];
+            const displayTitle =
+              submittedArtwork?.title || artwork.title || titleFromId(artwork.id);
 
             return (
               <button
@@ -551,7 +553,7 @@ export function HomepageClient({ artworks }: Props) {
                   ) : null}
                 </span>
                 <span className="canvas-label">
-                  <strong>{artwork.title || titleFromId(artwork.id)}</strong>
+                  <strong>{displayTitle}</strong>
                   <span>{formatArtworkDate(artwork.date)}</span>
                 </span>
               </button>
