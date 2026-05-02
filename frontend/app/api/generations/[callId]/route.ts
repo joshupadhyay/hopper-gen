@@ -19,9 +19,15 @@ export async function GET(_request: Request, { params }: Props) {
           { status: 500 },
         );
       }
+      const localImageUrl = `/api/generated-images/${modalPath
+        .split("/")
+        .map((segment) => encodeURIComponent(segment))
+        .join("/")}`;
+
       return NextResponse.json({
         status: "complete",
-        imageUrl: modalFileUrl(modalPath),
+        imageUrl: localImageUrl,
+        remoteImageUrl: modalFileUrl(modalPath),
         width: status.result.width,
         height: status.result.height,
       });
