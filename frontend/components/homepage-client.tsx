@@ -93,6 +93,22 @@ function titleFromId(id: string) {
     .join(" ");
 }
 
+function titleFromPrompt(prompt: string) {
+  const words = prompt
+    .replace(/[^\w\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 5);
+
+  if (words.length === 0) return "Untitled";
+
+  return words
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
 function formatToday() {
   return new Intl.DateTimeFormat("en", {
     month: "long",
@@ -496,7 +512,7 @@ export function HomepageClient({ artworks }: Props) {
         setGenerationStatus("Image ready.");
         const generatedArtwork: OutputGalleryImage = {
           id: `generated-${spawnPayload.runName}`,
-          title: "Untitled",
+          title: titleFromPrompt(prompt),
           date: new Date().toISOString(),
           relativePath: "",
           imageUrl: statusPayload.imageUrl,
