@@ -37,6 +37,27 @@ type CanvasArtworkPlacement = {
   y: number;
 };
 
+type GenerateResponse = {
+  callId: string;
+  runName: string;
+  error?: string;
+};
+
+type GenerationStatusResponse =
+  | {
+      status: "pending";
+    }
+  | {
+      status: "complete";
+      imageUrl: string;
+      width?: number;
+      height?: number;
+    }
+  | {
+      status: "failed";
+      error?: string;
+    };
+
 const FRAME_TONES: FrameTone[] = [
   { id: "birch", name: "White birch" },
   { id: "dark-wood", name: "Dark wood" },
@@ -242,6 +263,10 @@ function scrollViewportTo(viewport: HTMLDivElement, left: number, top: number) {
   requestAnimationFrame(step);
 }
 
+function sleep(milliseconds: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
 export function HomepageClient({ artworks }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const headerTimerRef = useRef<number | null>(null);
@@ -266,14 +291,23 @@ export function HomepageClient({ artworks }: Props) {
   const [showFrameHint, setShowFrameHint] = useState(false);
   const [isTwitterConnectPending, setIsTwitterConnectPending] = useState(false);
   const [submittedArtworks, setSubmittedArtworks] = useState<Record<string, DraftSubmission>>({});
+  const [generatedArtworks, setGeneratedArtworks] = useState<OutputGalleryImage[]>([]);
+  const [isPromptOpen, setIsPromptOpen] = useState(false);
+  const [generationPrompt, setGenerationPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
 
+  const allArtworks = useMemo(
+    () => [...generatedArtworks, ...artworks],
+    [artworks, generatedArtworks],
+  );
   const selectedArtwork = useMemo(
-    () => (selectedId ? artworks.find((artwork) => artwork.id === selectedId) ?? null : null),
-    [artworks, selectedId],
+    () => (selectedId ? allArtworks.find((artwork) => artwork.id === selectedId) ?? null : null),
+    [allArtworks, selectedId],
   );
   const canvasPlacements = useMemo(
-    () => buildChunkPlacements(artworks, layoutSeed, visibleChunks),
-    [artworks, layoutSeed, visibleChunks],
+    () => buildChunkPlacements(allArtworks, layoutSeed, visibleChunks),
+    [allArtworks, layoutSeed, visibleChunks],
   );
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
@@ -405,6 +439,77 @@ export function HomepageClient({ artworks }: Props) {
 
     // The focused overlay is fixed; we scroll the clicked canvas item underneath it first.
     scrollViewportTo(viewport, Math.max(0, targetLeft), Math.max(0, targetTop));
+  }
+
+  async function submitGeneration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isGenerating) return;
+
+    const prompt = generationPrompt.trim();
+    if (!prompt) {
+      setGenerationError("Add a prompt first.");
+      return;
+    }
+
+    const runName = crypto.randomUUID();
+    setIsGenerating(true);
+    setGenerationError(null);
+
+    try {
+      const spawnResponse = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt, runName }),
+      });
+      const spawnPayload = (await spawnResponse.json()) as GenerateResponse;
+
+      if (!spawnResponse.ok || spawnPayload.error) {
+        throw new Error(spawnPayload.error ?? "Could not start generation.");
+      }
+
+      // Modal generation is async; keep polling while the visitor continues using the canvas.
+      for (let attempt = 0; attempt < 180; attempt += 1) {
+        await sleep(2500);
+        const statusResponse = await fetch(`/api/generations/${spawnPayload.callId}`, {
+          cache: "no-store",
+        });
+        const statusPayload = (await statusResponse.json()) as GenerationStatusResponse;
+
+        if (statusPayload.status === "pending") {
+          continue;
+        }
+
+        if (statusPayload.status === "failed") {
+          throw new Error(statusPayload.error ?? "Generation failed.");
+        }
+
+        const generatedArtwork: OutputGalleryImage = {
+          id: `generated-${spawnPayload.runName}`,
+          title: "Untitled",
+          date: new Date().toISOString(),
+          relativePath: "",
+          imageUrl: statusPayload.imageUrl,
+          prompt,
+        };
+
+        setGeneratedArtworks((current) => [generatedArtwork, ...current]);
+        setSelectedId(generatedArtwork.id);
+        setSelectedTileKey(null);
+        setFrameIndex(0);
+        setIsComposing(false);
+        setSavedSubmission(null);
+        setTitle("");
+        setGenerationPrompt("");
+        setIsPromptOpen(false);
+        return;
+      }
+
+      throw new Error("Generation is still running. Try again in a moment.");
+    } catch (error) {
+      setGenerationError(error instanceof Error ? error.message : "Generation failed.");
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -675,6 +780,40 @@ export function HomepageClient({ artworks }: Props) {
           </form>
         </aside>
       ) : null}
+
+      <form
+        className={cn("floating-generate", isPromptOpen && "is-open")}
+        onSubmit={submitGeneration}
+      >
+        <div className="floating-prompt" aria-hidden={!isPromptOpen}>
+          <input
+            value={generationPrompt}
+            onChange={(event) => {
+              setGenerationPrompt(event.target.value);
+              setGenerationError(null);
+            }}
+            placeholder="Describe a new scene"
+            disabled={isGenerating}
+            maxLength={240}
+          />
+          {generationError ? <p>{generationError}</p> : null}
+        </div>
+        <button
+          type={isPromptOpen ? "submit" : "button"}
+          className="generate-toggle"
+          onClick={() => {
+            if (!isPromptOpen) {
+              setIsPromptOpen(true);
+              setGenerationError(null);
+            }
+          }}
+          disabled={isGenerating}
+          aria-label={isGenerating ? "Generating image" : "Create image"}
+          title={isGenerating ? "Generating image" : "Create image"}
+        >
+          {isGenerating ? <span className="loading-spinner" aria-hidden="true" /> : <span>+</span>}
+        </button>
+      </form>
     </main>
   );
 }
