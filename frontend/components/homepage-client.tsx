@@ -296,6 +296,7 @@ export function HomepageClient({ artworks }: Props) {
   const [generationPrompt, setGenerationPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generationStatus, setGenerationStatus] = useState<string | null>(null);
 
   const allArtworks = useMemo(
     () => [...generatedArtworks, ...artworks],
@@ -454,6 +455,7 @@ export function HomepageClient({ artworks }: Props) {
     const runName = crypto.randomUUID();
     setIsGenerating(true);
     setGenerationError(null);
+    setGenerationStatus("Starting generation...");
 
     try {
       const spawnResponse = await fetch("/api/generate", {
@@ -467,9 +469,17 @@ export function HomepageClient({ artworks }: Props) {
         throw new Error(spawnPayload.error ?? "Could not start generation.");
       }
 
+      setGenerationStatus("Generating in Modal...");
+
       // Modal generation is async; keep polling while the visitor continues using the canvas.
       for (let attempt = 0; attempt < 180; attempt += 1) {
         await sleep(2500);
+        if (attempt === 8) {
+          setGenerationStatus("Still generating. You can keep browsing.");
+        }
+        if (attempt === 24) {
+          setGenerationStatus("Warming the GPU. Almost there.");
+        }
         const statusResponse = await fetch(`/api/generations/${spawnPayload.callId}`, {
           cache: "no-store",
         });
@@ -483,6 +493,7 @@ export function HomepageClient({ artworks }: Props) {
           throw new Error(statusPayload.error ?? "Generation failed.");
         }
 
+        setGenerationStatus("Image ready.");
         const generatedArtwork: OutputGalleryImage = {
           id: `generated-${spawnPayload.runName}`,
           title: "Untitled",
@@ -501,12 +512,14 @@ export function HomepageClient({ artworks }: Props) {
         setTitle("");
         setGenerationPrompt("");
         setIsPromptOpen(false);
+        setGenerationStatus(null);
         return;
       }
 
       throw new Error("Generation is still running. Try again in a moment.");
     } catch (error) {
       setGenerationError(error instanceof Error ? error.message : "Generation failed.");
+      setGenerationStatus(null);
     } finally {
       setIsGenerating(false);
     }
@@ -796,7 +809,10 @@ export function HomepageClient({ artworks }: Props) {
             disabled={isGenerating}
             maxLength={240}
           />
-          {generationError ? <p>{generationError}</p> : null}
+          <div className="generation-feedback" aria-live="polite">
+            {generationError ? <p>{generationError}</p> : null}
+            {generationStatus ? <span>{generationStatus}</span> : null}
+          </div>
         </div>
         <button
           type={isPromptOpen ? "submit" : "button"}

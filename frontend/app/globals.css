@@ -668,9 +668,23 @@ img {
     0 18px 54px rgba(33, 28, 24, 0.13);
 }
 
-.floating-prompt p {
+.generation-feedback {
+  min-height: 1rem;
+}
+
+.generation-feedback p,
+.generation-feedback span {
+  display: block;
   margin: 0;
+  font-size: 0.78rem;
+}
+
+.generation-feedback p {
   color: #8c2f22;
+}
+
+.generation-feedback span {
+  color: rgba(23, 21, 19, 0.62);
   font-size: 0.78rem;
 }
 
