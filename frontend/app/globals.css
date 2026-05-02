@@ -196,9 +196,9 @@ img {
   cursor: pointer;
   text-align: left;
   transition:
-    transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms,
+    transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 1000ms,
     opacity 520ms ease,
-    filter 520ms ease 300ms;
+    filter 520ms ease 1000ms;
 }
 
 .canvas-artwork:hover {
@@ -247,8 +247,8 @@ img {
   opacity: 0;
   transform: translateY(-0.3rem);
   transition:
-    opacity 220ms ease 300ms,
-    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms;
+    opacity 220ms ease 1000ms,
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 1000ms;
 }
 
 .canvas-artwork:hover .canvas-label,
