@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import type { OutputGalleryImage } from "@/lib/output-gallery";
@@ -23,6 +24,19 @@ type DraftSubmission = {
   prompt: string | null;
 };
 
+type CanvasChunk = {
+  x: number;
+  y: number;
+  key: string;
+};
+
+type CanvasArtworkPlacement = {
+  key: string;
+  artwork: OutputGalleryImage;
+  x: number;
+  y: number;
+};
+
 const FRAME_TONES: FrameTone[] = [
   { id: "birch", name: "White birch" },
   { id: "dark-wood", name: "Dark wood" },
@@ -31,8 +45,20 @@ const FRAME_TONES: FrameTone[] = [
   { id: "frameless", name: "Frameless" },
 ];
 
+const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
 const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
 const FOCUS_SCROLL_DURATION_MS = 760;
+const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
+const HEADER_HIDE_DELAY_MS = 4800;
+const HEADER_REVEAL_ZONE_PX = 96;
+const CANVAS_SIZE = 160000;
+const CANVAS_ORIGIN = CANVAS_SIZE / 2;
+const CHUNK_WIDTH = 1800;
+const CHUNK_HEIGHT = 1400;
+const CHUNK_BUFFER = 1;
+const IMAGES_PER_CHUNK = 8;
+const CHUNK_COLUMNS = 4;
+const CHUNK_ROWS = 2;
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -73,13 +99,13 @@ function framePreviewClassName(frameId: string) {
   return cn(
     "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
     frameId === "birch" &&
-      "-inset-8 border-[22px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+      "-inset-[15px] border-[15px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
     frameId === "dark-wood" &&
-      "-inset-8 border-[22px] border-[#251912] shadow-[inset_0_0_0_3px_#6b4d31,inset_0_0_0_9px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
+      "-inset-[15px] border-[15px] border-[#251912] shadow-[inset_0_0_0_2px_#6b4d31,inset_0_0_0_6px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
     frameId === "gold-ornate" &&
-      "-inset-9 border-[24px] border-[#b9852c] shadow-[inset_0_0_0_5px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
+      "-inset-[17px] border-[17px] border-[#b9852c] shadow-[inset_0_0_0_4px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
     frameId === "metal" &&
-      "-inset-7 border-[18px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_7px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
+      "-inset-[13px] border-[13px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_5px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
     frameId === "frameless" && "hidden",
   );
 }
@@ -98,6 +124,94 @@ function readStoredSubmissions() {
   } catch {
     return {};
   }
+}
+
+function createLayoutSeed() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function readLayoutSeed() {
+  if (typeof window === "undefined") return null;
+
+  const storedSeed = window.localStorage.getItem(LAYOUT_SEED_STORAGE_KEY);
+  if (storedSeed) return storedSeed;
+
+  const nextSeed = createLayoutSeed();
+  window.localStorage.setItem(LAYOUT_SEED_STORAGE_KEY, nextSeed);
+  return nextSeed;
+}
+
+function hashString(value: string) {
+  let hash = 2166136261;
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return hash >>> 0;
+}
+
+function seededUnit(seed: string) {
+  return hashString(seed) / 2 ** 32;
+}
+
+function chunkKey(chunkX: number, chunkY: number) {
+  return `${chunkX}:${chunkY}`;
+}
+
+function getVisibleChunks(viewport: HTMLDivElement): CanvasChunk[] {
+  const bufferX = CHUNK_WIDTH * CHUNK_BUFFER;
+  const bufferY = CHUNK_HEIGHT * CHUNK_BUFFER;
+  const worldLeft = viewport.scrollLeft - CANVAS_ORIGIN - bufferX;
+  const worldTop = viewport.scrollTop - CANVAS_ORIGIN - bufferY;
+  const worldRight = viewport.scrollLeft + viewport.clientWidth - CANVAS_ORIGIN + bufferX;
+  const worldBottom = viewport.scrollTop + viewport.clientHeight - CANVAS_ORIGIN + bufferY;
+  const startX = Math.floor(worldLeft / CHUNK_WIDTH);
+  const endX = Math.floor(worldRight / CHUNK_WIDTH);
+  const startY = Math.floor(worldTop / CHUNK_HEIGHT);
+  const endY = Math.floor(worldBottom / CHUNK_HEIGHT);
+  const chunks: CanvasChunk[] = [];
+
+  for (let y = startY; y <= endY; y += 1) {
+    for (let x = startX; x <= endX; x += 1) {
+      chunks.push({ x, y, key: chunkKey(x, y) });
+    }
+  }
+
+  return chunks;
+}
+
+function buildChunkPlacements(
+  artworks: OutputGalleryImage[],
+  layoutSeed: string | null,
+  chunks: CanvasChunk[],
+) {
+  if (!layoutSeed || artworks.length === 0) return [];
+
+  return chunks.flatMap((chunk) => {
+    return Array.from({ length: IMAGES_PER_CHUNK }, (_, slot): CanvasArtworkPlacement => {
+      const artworkIndex = hashString(`${layoutSeed}:${chunk.key}:${slot}:artwork`) % artworks.length;
+      const artwork = artworks[artworkIndex];
+      const col = slot % CHUNK_COLUMNS;
+      const row = Math.floor(slot / CHUNK_COLUMNS) % CHUNK_ROWS;
+      const cellWidth = CHUNK_WIDTH / CHUNK_COLUMNS;
+      const cellHeight = CHUNK_HEIGHT / CHUNK_ROWS;
+      const jitterX = seededUnit(`${layoutSeed}:${chunk.key}:${slot}:x`) * cellWidth * 0.46;
+      const jitterY = seededUnit(`${layoutSeed}:${chunk.key}:${slot}:y`) * cellHeight * 0.44;
+
+      return {
+        key: `${chunk.key}:${slot}:${artwork.id}`,
+        artwork,
+        x: CANVAS_ORIGIN + chunk.x * CHUNK_WIDTH + col * cellWidth + cellWidth * 0.18 + jitterX,
+        y: CANVAS_ORIGIN + chunk.y * CHUNK_HEIGHT + row * cellHeight + cellHeight * 0.14 + jitterY,
+      };
+    });
+  });
 }
 
 function easeInOutCubic(progress: number) {
@@ -130,6 +244,7 @@ function scrollViewportTo(viewport: HTMLDivElement, left: number, top: number) {
 
 export function HomepageClient({ artworks }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const headerTimerRef = useRef<number | null>(null);
   const dragRef = useRef({
     pointerId: 0,
     isDragging: false,
@@ -139,6 +254,10 @@ export function HomepageClient({ artworks }: Props) {
     scrollTop: 0,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedTileKey, setSelectedTileKey] = useState<string | null>(null);
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const [layoutSeed, setLayoutSeed] = useState<string | null>(null);
+  const [visibleChunks, setVisibleChunks] = useState<CanvasChunk[]>([]);
   const [frameIndex, setFrameIndex] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
   const [title, setTitle] = useState("");
@@ -152,25 +271,71 @@ export function HomepageClient({ artworks }: Props) {
     () => (selectedId ? artworks.find((artwork) => artwork.id === selectedId) ?? null : null),
     [artworks, selectedId],
   );
+  const canvasPlacements = useMemo(
+    () => buildChunkPlacements(artworks, layoutSeed, visibleChunks),
+    [artworks, layoutSeed, visibleChunks],
+  );
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
   const publishedDate = useMemo(formatToday, []);
 
+  function updateVisibleChunks() {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    // Future DB/API version: request these chunk coordinates from /api/gallery/chunk.
+    setVisibleChunks(getVisibleChunks(viewport));
+  }
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
 
-    // Start visitors in the middle of the oversized field so movement works in every direction.
+    setLayoutSeed(readLayoutSeed());
+
+    // Start visitors near world-space 0,0 with room to pan in every direction.
     viewport.scrollTo({
-      left: Math.max(0, viewport.scrollWidth / 2 - viewport.clientWidth / 2),
-      top: Math.max(0, viewport.scrollHeight / 2 - viewport.clientHeight / 2),
+      left: Math.max(0, CANVAS_ORIGIN - viewport.clientWidth / 2),
+      top: Math.max(0, CANVAS_ORIGIN - viewport.clientHeight / 2),
       behavior: "instant",
     });
+    requestAnimationFrame(updateVisibleChunks);
   }, []);
 
   useEffect(() => {
     setSubmittedArtworks(readStoredSubmissions());
+  }, []);
+
+  useEffect(() => {
+    function clearHeaderTimer() {
+      if (headerTimerRef.current) {
+        window.clearTimeout(headerTimerRef.current);
+      }
+    }
+
+    // The header should feel discoverable, not sticky: reveal near the top, then drift away.
+    function scheduleHeaderHide() {
+      clearHeaderTimer();
+      headerTimerRef.current = window.setTimeout(() => {
+        setIsHeaderVisible(false);
+      }, HEADER_HIDE_DELAY_MS);
+    }
+
+    function onMouseMove(event: MouseEvent) {
+      if (event.clientY <= HEADER_REVEAL_ZONE_PX) {
+        setIsHeaderVisible(true);
+        scheduleHeaderHide();
+      }
+    }
+
+    scheduleHeaderHide();
+    window.addEventListener("mousemove", onMouseMove);
+
+    return () => {
+      clearHeaderTimer();
+      window.removeEventListener("mousemove", onMouseMove);
+    };
   }, []);
 
   useEffect(() => {
@@ -204,6 +369,7 @@ export function HomepageClient({ artworks }: Props) {
         event.preventDefault();
         setIsComposing(false);
         setSelectedId(null);
+        setSelectedTileKey(null);
       }
     }
 
@@ -223,16 +389,16 @@ export function HomepageClient({ artworks }: Props) {
     return () => window.clearTimeout(timer);
   }, [selectedArtwork, isComposing]);
 
-  function focusArtwork(artwork: OutputGalleryImage) {
+  function focusArtwork(placement: CanvasArtworkPlacement, node: HTMLElement) {
     const viewport = viewportRef.current;
-    const node = document.querySelector<HTMLElement>(`[data-artwork-id="${artwork.id}"]`);
-    const submittedArtwork = submittedArtworks[artwork.id];
-    setSelectedId(artwork.id);
+    const submittedArtwork = submittedArtworks[placement.artwork.id];
+    setSelectedId(placement.artwork.id);
+    setSelectedTileKey(placement.key);
     setFrameIndex(submittedArtwork ? frameIndexForId(submittedArtwork.frameId) : 0);
     setIsComposing(false);
     setSavedSubmission(null);
 
-    if (!viewport || !node) return;
+    if (!viewport) return;
 
     const targetLeft = node.offsetLeft + node.offsetWidth / 2 - viewport.clientWidth / 2;
     const targetTop = node.offsetTop + node.offsetHeight / 2 - viewport.clientHeight / 2;
@@ -317,16 +483,27 @@ export function HomepageClient({ artworks }: Props) {
     setSavedSubmission(submission);
     setIsComposing(false);
     setSelectedId(null);
+    setSelectedTileKey(null);
   }
 
   return (
     <main className={`canvas-page ${selectedArtwork ? "is-focused" : ""}`}>
-      <header className="canvas-masthead" aria-label="Gallery header">
+      <header
+        className={cn("site-header", !isHeaderVisible && "is-hidden")}
+        aria-label="Site header"
+      >
         <div>
-          <p>The Impressionist Museum</p>
+          <Link href="/" className="site-brand">
+            The Impressionist Museum
+          </Link>
           <span>Generated archive</span>
         </div>
-        <div className="edition-mark">Edition No. 001</div>
+        <nav className="site-nav" aria-label="Primary navigation">
+          <a href={PERSONAL_SITE_URL} target="_blank" rel="noreferrer">
+            Josh Upadhyay
+          </a>
+          <Link href="/about">About</Link>
+        </nav>
       </header>
 
       <div
@@ -336,29 +513,37 @@ export function HomepageClient({ artworks }: Props) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onScroll={updateVisibleChunks}
       >
         <section className="canvas-field" aria-label="Generated image canvas">
-          {artworks.map((artwork, index) => {
-            const isSelected = artwork.id === selectedArtwork?.id;
+          {canvasPlacements.map((placement) => {
+            const artwork = placement.artwork;
+            const isSelected = placement.key === selectedTileKey;
             const submittedArtwork = submittedArtworks[artwork.id];
-            const column = index % 5;
-            const row = Math.floor(index / 5);
-            const x = 520 + column * 560 + (row % 2) * 140;
-            const y = 440 + row * 610 + (column % 2) * 110;
+            const displayTitle =
+              submittedArtwork?.title || artwork.title || titleFromId(artwork.id);
 
             return (
               <button
-                key={artwork.id}
+                key={placement.key}
                 type="button"
                 className={`canvas-artwork ${isSelected ? "is-selected" : ""}`}
                 data-artwork-id={artwork.id}
+                data-canvas-key={placement.key}
                 style={{
-                  left: `${x}px`,
-                  top: `${y}px`,
+                  left: `${placement.x}px`,
+                  top: `${placement.y}px`,
                 }}
-                onClick={() => focusArtwork(artwork)}
+                onClick={(event) => focusArtwork(placement, event.currentTarget)}
               >
-                <span className="canvas-frame">
+                <span
+                  className={cn(
+                    "canvas-frame",
+                    submittedArtwork?.frameId &&
+                      submittedArtwork.frameId !== "frameless" &&
+                      "has-applied-frame",
+                  )}
+                >
                   <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
                   {submittedArtwork ? (
                     <span
@@ -368,7 +553,7 @@ export function HomepageClient({ artworks }: Props) {
                   ) : null}
                 </span>
                 <span className="canvas-label">
-                  <strong>{artwork.title || titleFromId(artwork.id)}</strong>
+                  <strong>{displayTitle}</strong>
                   <span>{formatArtworkDate(artwork.date)}</span>
                 </span>
               </button>
@@ -396,7 +581,12 @@ export function HomepageClient({ artworks }: Props) {
                 onClick={() => setIsComposing(true)}
                 aria-label={`${activeFrame.name} frame`}
               >
-                <span className="fixed-artwork-preview">
+                <span
+                  className={cn(
+                    "fixed-artwork-preview",
+                    activeFrame.id !== "frameless" && "has-active-frame",
+                  )}
+                >
                   <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
                   <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
                 </span>
@@ -446,15 +636,26 @@ export function HomepageClient({ artworks }: Props) {
                   placeholder="anonymous"
                   maxLength={40}
                 />
-                <button type="button" onClick={connectTwitter} disabled={isTwitterConnectPending}>
-                  {isTwitterConnectPending ? "Connecting..." : "X / Twitter"}
+                <button
+                  type="button"
+                  className="x-connect-button"
+                  onClick={connectTwitter}
+                  disabled={isTwitterConnectPending}
+                  aria-label="Connect X account"
+                  title="Connect X account"
+                >
+                  {isTwitterConnectPending ? (
+                    <span aria-hidden="true">...</span>
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M13.8 10.5 21.1 2h-1.7l-6.3 7.4L8 2H2.2l7.7 11.1L2.2 22h1.7l6.7-7.8 5.4 7.8h5.8l-8-11.5Zm-2.4 2.8-.8-1.1L4.4 3.3h2.8l5 7.2.8 1.1 6.5 9.2h-2.8l-5.3-7.5Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  )}
                 </button>
               </div>
-            </label>
-
-            <label>
-              <span>Date</span>
-              <input value={publishedDate} readOnly />
             </label>
 
             <div className="museum-card-foot">
