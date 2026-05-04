@@ -26,15 +26,6 @@ export async function POST(request: Request) {
     const fullPrompt = prefixPrompt(payload.prompt);
     const modalPath = `generated/${payload.runName}.png`;
     const ownerTokenHash = ownerHashFromRequest(request);
-    const spawn = await spawnViaModal({
-      prompt: fullPrompt,
-      runName: payload.runName,
-      adapterName: appConfig.generationDefaults.adapterName,
-      guidanceScale: appConfig.generationDefaults.guidanceScale,
-      numSteps: appConfig.generationDefaults.numSteps,
-      width: appConfig.generationDefaults.width,
-      height: appConfig.generationDefaults.height,
-    });
     const generation = await createGeneration({
       clientRunId: payload.runName,
       userPrompt: payload.prompt.trim(),
@@ -45,6 +36,15 @@ export async function POST(request: Request) {
       height: appConfig.generationDefaults.height,
       creatorTokenHash: ownerTokenHash,
       status: "pending",
+    });
+    const spawn = await spawnViaModal({
+      prompt: fullPrompt,
+      runName: payload.runName,
+      adapterName: appConfig.generationDefaults.adapterName,
+      guidanceScale: appConfig.generationDefaults.guidanceScale,
+      numSteps: appConfig.generationDefaults.numSteps,
+      width: appConfig.generationDefaults.width,
+      height: appConfig.generationDefaults.height,
     });
 
     return NextResponse.json({

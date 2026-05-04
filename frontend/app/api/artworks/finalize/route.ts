@@ -6,22 +6,10 @@ import { ownerHashFromRequest } from "@/lib/ownership";
 
 const allowedFrames = ["birch", "dark-wood", "gold-ornate", "metal", "frameless"];
 
-function sentenceCount(value: string) {
-  const matches = value.trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g);
-  return matches?.filter((sentence) => sentence.trim().length > 0).length ?? 0;
-}
-
 const requestSchema = z.object({
   generationId: z.string().uuid(),
   title: z.string().trim().min(1).max(120),
-  description: z
-    .string()
-    .trim()
-    .min(1)
-    .max(260)
-    .refine((value) => sentenceCount(value) <= 2, {
-      message: "Keep the description to two sentences.",
-    }),
+  description: z.string().trim().min(1).max(320),
   attribution: z.string().trim().min(1).max(120),
   frameId: z.string().refine((value) => allowedFrames.includes(value), {
     message: "Choose a valid frame.",

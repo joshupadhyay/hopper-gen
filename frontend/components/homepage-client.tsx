@@ -111,6 +111,14 @@ function formatArtworkDate(date: Date | string) {
   }).format(new Date(date));
 }
 
+function formatMuseumDate(date: Date | string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(date));
+}
+
 function framePreviewClassName(frameId: string) {
   return cn(
     "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
@@ -148,11 +156,6 @@ function readOwnerToken() {
   const nextToken = createLayoutSeed();
   window.localStorage.setItem(OWNER_TOKEN_STORAGE_KEY, nextToken);
   return nextToken;
-}
-
-function countSentences(value: string) {
-  const matches = value.trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g);
-  return matches?.filter((sentence) => sentence.trim().length > 0).length ?? 0;
 }
 
 function absoluteUrl(pathOrUrl: string) {
@@ -271,6 +274,22 @@ function scrollViewportTo(viewport: HTMLDivElement, left: number, top: number) {
 
 function sleep(milliseconds: number) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function readJsonResponse<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get("content-type") ?? "";
+
+  if (contentType.includes("application/json")) {
+    return (await response.json()) as T;
+  }
+
+  const body = await response.text();
+  const preview = body.replace(/\s+/g, " ").trim().slice(0, 160);
+  throw new Error(
+    `Request failed with ${response.status}. Expected JSON but received ${
+      contentType || "an unknown content type"
+    }${preview ? `: ${preview}` : "."}`,
+  );
 }
 
 export function HomepageClient({ artworks }: Props) {
@@ -479,7 +498,7 @@ export function HomepageClient({ artworks }: Props) {
         },
         body: JSON.stringify({ prompt, runName }),
       });
-      const spawnPayload = (await spawnResponse.json()) as GenerateResponse;
+      const spawnPayload = await readJsonResponse<GenerateResponse>(spawnResponse);
 
       if (!spawnResponse.ok || spawnPayload.error) {
         throw new Error(spawnPayload.error ?? "Could not start generation.");
@@ -502,7 +521,8 @@ export function HomepageClient({ artworks }: Props) {
           )}`,
           { cache: "no-store" },
         );
-        const statusPayload = (await statusResponse.json()) as GenerationStatusResponse;
+        const statusPayload =
+          await readJsonResponse<GenerationStatusResponse>(statusResponse);
 
         if (statusPayload.status === "pending") {
           continue;
@@ -593,7 +613,10 @@ export function HomepageClient({ artworks }: Props) {
     setIsTwitterConnectPending(true);
     try {
       const response = await fetch("/api/auth/twitter/start", { method: "POST" });
-      const payload = (await response.json()) as { authUrl?: string; fallbackHandle?: string };
+      const payload = await readJsonResponse<{
+        authUrl?: string;
+        fallbackHandle?: string;
+      }>(response);
 
       if (payload.authUrl) {
         window.location.assign(payload.authUrl);
@@ -617,12 +640,7 @@ export function HomepageClient({ artworks }: Props) {
     const nextAttribution = author.trim() || "anonymous";
 
     if (!nextDescription) {
-      setFinalizeError("Add a short museum-card description.");
-      return;
-    }
-
-    if (countSentences(nextDescription) > 2) {
-      setFinalizeError("Keep the description to two sentences.");
+      setFinalizeError("Add a short description.");
       return;
     }
 
@@ -644,10 +662,10 @@ export function HomepageClient({ artworks }: Props) {
           frameId: activeFrame.id,
         }),
       });
-      const payload = (await response.json()) as {
+      const payload = await readJsonResponse<{
         artwork?: OutputGalleryImage;
         error?: string;
-      };
+      }>(response);
 
       if (!response.ok || !payload.artwork) {
         throw new Error(payload.error ?? "Unable to finalize artwork.");
@@ -670,7 +688,7 @@ export function HomepageClient({ artworks }: Props) {
       setSelectedTileKey(null);
       setFrameIndex(frameIndexForId(lockedArtwork.frameId));
       setIsComposing(false);
-      setShareStatus("Artwork locked on the canvas.");
+      setShareStatus(null);
     } catch (error) {
       setFinalizeError(error instanceof Error ? error.message : "Unable to finalize artwork.");
     } finally {
@@ -844,7 +862,7 @@ export function HomepageClient({ artworks }: Props) {
             {isDraftSelected ? (
               <form className="museum-card" onSubmit={submitDraft}>
                 <div className="museum-card-head">
-                  <span>Finalize card</span>
+                  <span>Details</span>
                   <button type="button" onClick={() => setIsComposing(false)}>
                     Back
                   </button>
@@ -868,8 +886,8 @@ export function HomepageClient({ artworks }: Props) {
                       setDescription(event.target.value);
                       setFinalizeError(null);
                     }}
-                    placeholder="Write a two-sentence museum card."
-                    maxLength={260}
+                    placeholder="Add a short note"
+                    maxLength={320}
                     rows={4}
                   />
                 </label>
@@ -906,11 +924,9 @@ export function HomepageClient({ artworks }: Props) {
                 </label>
 
                 <div className="museum-card-foot">
-                  <span className="metadata-note">
-                    This locks the image on the canvas.
-                  </span>
+                  <span className="metadata-note">{description.length}/320</span>
                   <button type="submit" disabled={isFinalizing}>
-                    {isFinalizing ? "Locking" : "Finalize"}
+                    {isFinalizing ? "Saving" : "Save"}
                   </button>
                 </div>
 
@@ -919,9 +935,9 @@ export function HomepageClient({ artworks }: Props) {
             ) : (
               <section className="museum-card viewing-card" aria-label="Artwork details">
                 <div className="museum-card-head">
-                  <span>Museum card</span>
                   <button
                     type="button"
+                    className="museum-card-close"
                     onClick={() => {
                       setSelectedId(null);
                       setSelectedTileKey(null);
@@ -931,25 +947,12 @@ export function HomepageClient({ artworks }: Props) {
                   </button>
                 </div>
 
-                <div className="viewing-title-block">
+                <div className="museum-label-copy">
                   <h2>{selectedArtwork.title}</h2>
-                  <p>{selectedArtwork.description}</p>
+                  <p className="museum-artist">{selectedArtwork.attribution || "anonymous"}</p>
+                  <p className="museum-date">{formatMuseumDate(selectedArtwork.date)}</p>
+                  <p className="museum-description">{selectedArtwork.description}</p>
                 </div>
-
-                <dl className="viewing-metadata">
-                  <div>
-                    <dt>Date</dt>
-                    <dd>{formatArtworkDate(selectedArtwork.date)}</dd>
-                  </div>
-                  <div>
-                    <dt>Creator</dt>
-                    <dd>{selectedArtwork.attribution || "anonymous"}</dd>
-                  </div>
-                  <div>
-                    <dt>Frame</dt>
-                    <dd>{FRAME_TONES[frameIndexForId(selectedArtwork.frameId)].name}</dd>
-                  </div>
-                </dl>
 
                 <button type="button" className="share-button" onClick={shareArtwork}>
                   Share
