@@ -212,6 +212,27 @@ function selectedArtworkUrl(artwork: OutputGalleryImage) {
   return null;
 }
 
+function xProfileUrl(attribution: string | null | undefined) {
+  const handle = attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[1];
+
+  return handle ? `https://x.com/${handle}` : null;
+}
+
+function ArtworkAttribution({ value }: { value: string | null | undefined }) {
+  const attribution = value?.trim() || "anonymous";
+  const profileUrl = xProfileUrl(attribution);
+
+  if (!profileUrl) {
+    return <>{attribution}</>;
+  }
+
+  return (
+    <a href={profileUrl} target="_blank" rel="noreferrer">
+      {attribution}
+    </a>
+  );
+}
+
 function readLayoutSeed() {
   if (typeof window === "undefined") return null;
 
@@ -434,7 +455,7 @@ export function HomepageClient({
     const xHandle = params.get("xHandle");
 
     if (xHandle) {
-      setAuthor((current) => current || xHandle);
+      setAuthor(xHandle);
       params.delete("xAuth");
       params.delete("xHandle");
       const query = params.toString();
@@ -452,7 +473,7 @@ export function HomepageClient({
       : null;
 
     if (profile?.username) {
-      setAuthor((current) => current || `@${profile.username}`);
+      setAuthor(`@${profile.username}`);
     }
   }, []);
 
@@ -768,11 +789,6 @@ export function HomepageClient({
     const nextDescription = description.trim();
     const nextAttribution = author.trim() || "anonymous";
 
-    if (!nextDescription) {
-      setFinalizeError("Add a short description.");
-      return;
-    }
-
     setIsFinalizing(true);
     setFinalizeError(null);
 
@@ -1080,7 +1096,9 @@ export function HomepageClient({
 
                 <div className="museum-label-copy">
                   <h2>{selectedArtwork.title}</h2>
-                  <p className="museum-artist">{selectedArtwork.attribution || "anonymous"}</p>
+                  <p className="museum-artist">
+                    <ArtworkAttribution value={selectedArtwork.attribution} />
+                  </p>
                   <p className="museum-date">{formatMuseumDate(selectedArtwork.date)}</p>
                   <p className="museum-description">{selectedArtwork.description}</p>
                 </div>

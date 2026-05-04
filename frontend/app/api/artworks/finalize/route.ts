@@ -9,7 +9,7 @@ const allowedFrames = ["birch", "dark-wood", "gold-ornate", "metal", "frameless"
 const requestSchema = z.object({
   generationId: z.string().uuid(),
   title: z.string().trim().min(1).max(120),
-  description: z.string().trim().min(1).max(320),
+  description: z.string().trim().max(320).default(""),
   attribution: z.string().trim().min(1).max(120),
   frameId: z.string().refine((value) => allowedFrames.includes(value), {
     message: "Choose a valid frame.",
@@ -58,6 +58,17 @@ export async function POST(request: Request) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unable to finalize artwork.";
+    const isOwnershipError = message === "Only the creator can finalize this image.";
+
+    if (isOwnershipError) {
+      return NextResponse.json(
+        {
+          error:
+            "This draft can only be published from the browser that generated it.",
+        },
+        { status: 403 },
+      );
+    }
 
     return NextResponse.json({ error: message }, { status: 500 });
   }

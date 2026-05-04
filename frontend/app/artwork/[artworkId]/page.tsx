@@ -11,6 +11,27 @@ type Props = {
   params: Promise<{ artworkId: string }>;
 };
 
+function xProfileUrl(attribution: string | null | undefined) {
+  const handle = attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[1];
+
+  return handle ? `https://x.com/${handle}` : null;
+}
+
+function ArtworkAttribution({ value }: { value: string | null | undefined }) {
+  const attribution = value?.trim() || "anonymous";
+  const profileUrl = xProfileUrl(attribution);
+
+  if (!profileUrl) {
+    return <>{attribution}</>;
+  }
+
+  return (
+    <a href={profileUrl} target="_blank" rel="noreferrer">
+      {attribution}
+    </a>
+  );
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { artworkId } = await params;
   const artwork = await getArtworkById(artworkId);
@@ -52,7 +73,9 @@ export default async function ArtworkPage({ params }: Props) {
         </div>
         <div className="plaque">
           <strong>{artwork.title}</strong>
-          <span>{artwork.attribution}</span>
+          <span>
+            <ArtworkAttribution value={artwork.attribution} />
+          </span>
           <span>{formatDisplayDate(artwork.publishedAt)}</span>
         </div>
       </section>
@@ -71,7 +94,9 @@ export default async function ArtworkPage({ params }: Props) {
 
         <div className="prompt-summary">
           <strong>Attribution</strong>
-          <p>{artwork.attribution}</p>
+          <p>
+            <ArtworkAttribution value={artwork.attribution} />
+          </p>
         </div>
 
         <div className="prompt-summary">
