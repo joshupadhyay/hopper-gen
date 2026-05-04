@@ -1116,6 +1116,29 @@ h1 {
 .detail-shell {
   display: grid;
   gap: 2rem;
+  position: relative;
+  isolation: isolate;
+}
+
+.detail-backdrop {
+  position: fixed;
+  z-index: -1;
+  inset: -7vh -7vw;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  opacity: 0.28;
+  filter: blur(24px);
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.detail-backdrop img {
+  width: min(78vw, 980px);
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 44%, #000 45%, rgba(0, 0, 0, 0.66) 64%, transparent 88%);
+  mask-image: radial-gradient(ellipse at 50% 44%, #000 45%, rgba(0, 0, 0, 0.66) 64%, transparent 88%);
 }
 
 .art-stage {

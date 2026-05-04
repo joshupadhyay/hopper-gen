@@ -215,7 +215,11 @@ function selectedArtworkUrl(artwork: OutputGalleryImage) {
 function xProfileUrl(attribution: string | null | undefined) {
   const handle = attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[1];
 
-  return handle ? `https://x.com/${handle}` : null;
+  if (handle?.toLowerCase() === "hopbot") {
+    return null;
+  }
+
+  return handle ? `https://twitter.com/${handle}` : null;
 }
 
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {

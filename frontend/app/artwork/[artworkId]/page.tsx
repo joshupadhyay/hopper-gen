@@ -14,7 +14,11 @@ type Props = {
 function xProfileUrl(attribution: string | null | undefined) {
   const handle = attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[1];
 
-  return handle ? `https://x.com/${handle}` : null;
+  if (handle?.toLowerCase() === "hopbot") {
+    return null;
+  }
+
+  return handle ? `https://twitter.com/${handle}` : null;
 }
 
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
@@ -63,6 +67,10 @@ export default async function ArtworkPage({ params }: Props) {
 
   return (
     <main className="detail-shell">
+      <div className="detail-backdrop" aria-hidden="true">
+        <img src={`/artwork/${artwork.id}/image`} alt="" />
+      </div>
+
       <section className="art-stage">
         <div className="frame">
           <img
