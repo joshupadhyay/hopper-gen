@@ -588,6 +588,14 @@ img {
   line-height: 1.2;
 }
 
+.museum-artist a,
+.plaque a,
+.prompt-summary a {
+  color: inherit;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+
 .museum-date {
   font-size: 1rem;
   line-height: 1.2;
