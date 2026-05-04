@@ -47,11 +47,12 @@ export async function POST(request: Request) {
         attribution: artwork.attribution,
         frameId: artwork.frameId,
         date: artwork.publishedAt.toISOString(),
-        imageUrl: `/artwork/${artwork.slug}/image`,
+        imageUrl: `/artwork/${artwork.id}/image`,
         prompt: artwork.userPrompt,
+        published: true,
         isDraft: false,
         isLocked: true,
-        shareUrl: `/artwork/${artwork.slug}`,
+        shareUrl: `/artwork/${artwork.id}`,
       },
     });
   } catch (error) {

@@ -20,11 +20,12 @@ export default async function HomePage() {
     generationId: artwork.generationId,
     date: artwork.publishedAt.toISOString(),
     relativePath: "",
-    imageUrl: `/artwork/${artwork.slug}/image`,
+    imageUrl: `/artwork/${artwork.id}/image`,
     prompt: artwork.userPrompt,
+    published: true,
     isDraft: false,
     isLocked: true,
-    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.slug}`,
+    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.id}`,
   }));
   const artworks = [...databaseArtworks, ...localArtworks];
 

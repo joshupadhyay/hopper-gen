@@ -3,18 +3,17 @@ import { notFound } from "next/navigation";
 
 import { appConfig } from "@/lib/config";
 import { formatDisplayDate } from "@/lib/date";
-import { getArtworkBySlug } from "@/lib/db";
-import { getStaticSample } from "@/lib/static-samples";
+import { getArtworkById } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 type Props = {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ artworkId: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const artwork = (await getArtworkBySlug(slug)) ?? getStaticSample(slug);
+  const { artworkId } = await params;
+  const artwork = await getArtworkById(artworkId);
 
   if (!artwork) {
     return {
@@ -22,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const imageUrl = `${appConfig.siteUrl}/artwork/${artwork.slug}/image`;
+  const imageUrl = `${appConfig.siteUrl}/artwork/${artwork.id}/image`;
 
   return {
     title: `${artwork.title} | Hopper Studio`,
@@ -34,8 +33,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ArtworkPage({ params }: Props) {
-  const { slug } = await params;
-  const artwork = (await getArtworkBySlug(slug)) ?? getStaticSample(slug);
+  const { artworkId } = await params;
+  const artwork = await getArtworkById(artworkId);
 
   if (!artwork) {
     notFound();
@@ -48,7 +47,7 @@ export default async function ArtworkPage({ params }: Props) {
           <img
             alt={artwork.title}
             className="art-image"
-            src={`/artwork/${artwork.slug}/image`}
+            src={`/artwork/${artwork.id}/image`}
           />
         </div>
         <div className="plaque">
@@ -82,7 +81,7 @@ export default async function ArtworkPage({ params }: Props) {
 
         <div className="prompt-summary">
           <strong>Permalink</strong>
-          <p>{`${appConfig.siteUrl}/artwork/${artwork.slug}`}</p>
+          <p>{`${appConfig.siteUrl}/artwork/${artwork.id}`}</p>
         </div>
       </section>
     </main>

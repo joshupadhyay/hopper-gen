@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   artworks: OutputGalleryImage[];
+  initialGeneratedArtworks?: OutputGalleryImage[];
+  initialSelectedId?: string | null;
+  initialCompose?: boolean;
 };
 
 type FrameTone = {
@@ -189,6 +192,26 @@ function absoluteUrl(pathOrUrl: string) {
   return new URL(pathOrUrl, window.location.origin).toString();
 }
 
+function selectedArtworkUrl(artwork: OutputGalleryImage) {
+  if (!artwork.published && artwork.generationId) {
+    return `/generation/${artwork.generationId}`;
+  }
+
+  if (artwork.published && artwork.shareUrl) {
+    if (artwork.shareUrl.startsWith("/")) {
+      return artwork.shareUrl;
+    }
+
+    try {
+      return new URL(artwork.shareUrl).pathname;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
 function readLayoutSeed() {
   if (typeof window === "undefined") return null;
 
@@ -317,7 +340,12 @@ async function readJsonResponse<T>(response: Response): Promise<T> {
   );
 }
 
-export function HomepageClient({ artworks }: Props) {
+export function HomepageClient({
+  artworks,
+  initialGeneratedArtworks = [],
+  initialSelectedId = null,
+  initialCompose = false,
+}: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const headerTimerRef = useRef<number | null>(null);
   const dragRef = useRef({
@@ -328,20 +356,21 @@ export function HomepageClient({ artworks }: Props) {
     scrollLeft: 0,
     scrollTop: 0,
   });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [selectedTileKey, setSelectedTileKey] = useState<string | null>(null);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [layoutSeed, setLayoutSeed] = useState<string | null>(null);
   const [visibleChunks, setVisibleChunks] = useState<CanvasChunk[]>([]);
   const [frameIndex, setFrameIndex] = useState(0);
-  const [isComposing, setIsComposing] = useState(false);
-  const [title, setTitle] = useState("");
+  const [isComposing, setIsComposing] = useState(initialCompose);
+  const [title, setTitle] = useState(initialGeneratedArtworks[0]?.title ?? "");
   const [description, setDescription] = useState("");
   const [author, setAuthor] = useState("");
   const [showFrameHint, setShowFrameHint] = useState(false);
   const [isTwitterConnectPending, setIsTwitterConnectPending] = useState(false);
   const [ownerToken, setOwnerToken] = useState("");
-  const [generatedArtworks, setGeneratedArtworks] = useState<OutputGalleryImage[]>([]);
+  const [generatedArtworks, setGeneratedArtworks] =
+    useState<OutputGalleryImage[]>(initialGeneratedArtworks);
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [generationPrompt, setGenerationPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -366,7 +395,12 @@ export function HomepageClient({ artworks }: Props) {
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
-  const isDraftSelected = Boolean(selectedArtwork?.isDraft && selectedArtwork.generationId);
+  const isDraftSelected = Boolean(
+    selectedArtwork &&
+      !selectedArtwork.published &&
+      selectedArtwork.isDraft &&
+      selectedArtwork.generationId,
+  );
 
   function updateVisibleChunks() {
     const viewport = viewportRef.current;
@@ -482,9 +516,7 @@ export function HomepageClient({ artworks }: Props) {
 
       if (event.key === "Escape") {
         event.preventDefault();
-        setIsComposing(false);
-        setSelectedId(null);
-        setSelectedTileKey(null);
+        clearSelectedArtwork();
       }
     }
 
@@ -503,6 +535,18 @@ export function HomepageClient({ artworks }: Props) {
 
     return () => window.clearTimeout(timer);
   }, [isDraftSelected, selectedArtwork, isComposing]);
+
+  function clearSelectedArtwork() {
+    const shouldResetUrl = selectedArtwork?.published;
+
+    setIsComposing(false);
+    setSelectedId(null);
+    setSelectedTileKey(null);
+
+    if (shouldResetUrl && window.location.pathname.startsWith("/artwork/")) {
+      window.history.replaceState(null, "", "/");
+    }
+  }
 
   function focusArtwork(placement: CanvasArtworkPlacement, node: HTMLElement) {
     const viewport = viewportRef.current;
@@ -524,6 +568,15 @@ export function HomepageClient({ artworks }: Props) {
 
     // The focused overlay is fixed; we scroll the clicked canvas item underneath it first.
     scrollViewportTo(viewport, Math.max(0, targetLeft), Math.max(0, targetTop));
+
+    const nextUrl = selectedArtworkUrl(artwork);
+    if (nextUrl && nextUrl !== window.location.pathname) {
+      if (artwork.published) {
+        window.history.replaceState(null, "", nextUrl);
+      } else {
+        window.history.pushState(null, "", nextUrl);
+      }
+    }
   }
 
   async function submitGeneration(event: FormEvent<HTMLFormElement>) {
@@ -597,9 +650,10 @@ export function HomepageClient({ artworks }: Props) {
           relativePath: "",
           imageUrl: statusPayload.imageUrl,
           prompt,
+          published: false,
           isDraft: true,
           isLocked: false,
-          shareUrl: null,
+          shareUrl: `/generation/${statusPayload.generationId ?? spawnPayload.generationId}`,
         };
 
         setGeneratedArtworks((current) => [generatedArtwork, ...current]);
@@ -614,6 +668,7 @@ export function HomepageClient({ artworks }: Props) {
         setGenerationPrompt("");
         setIsPromptOpen(false);
         setGenerationStatus(null);
+        window.history.pushState(null, "", `/generation/${generatedArtwork.generationId}`);
         return;
       }
 
@@ -655,16 +710,38 @@ export function HomepageClient({ artworks }: Props) {
 
   function onPointerUp(event: PointerEvent<HTMLDivElement>) {
     const viewport = viewportRef.current;
+    const drag = dragRef.current;
+    const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+
     if (viewport?.hasPointerCapture(event.pointerId)) {
       viewport.releasePointerCapture(event.pointerId);
     }
     dragRef.current.isDragging = false;
+
+    if (
+      selectedArtwork?.published &&
+      drag.pointerId === event.pointerId &&
+      moved < 6 &&
+      !(event.target as HTMLElement).closest(".canvas-artwork")
+    ) {
+      clearSelectedArtwork();
+    }
   }
 
   async function connectTwitter() {
     setIsTwitterConnectPending(true);
     try {
-      const response = await fetch("/api/auth/x/start", { method: "POST" });
+      const returnTo =
+        selectedArtwork?.isDraft && selectedArtwork.generationId
+          ? `/generation/${selectedArtwork.generationId}`
+          : window.location.pathname;
+      const response = await fetch("/api/auth/x/start", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ returnTo }),
+      });
       const payload = await readJsonResponse<{
         authUrl?: string;
         fallbackHandle?: string;
@@ -726,9 +803,10 @@ export function HomepageClient({ artworks }: Props) {
       const lockedArtwork: OutputGalleryImage = {
         ...payload.artwork,
         relativePath: "",
+        published: true,
         isDraft: false,
         isLocked: true,
-        shareUrl: payload.artwork.shareUrl ?? `/artwork/${payload.artwork.slug}`,
+        shareUrl: payload.artwork.shareUrl ?? `/artwork/${payload.artwork.id}`,
       };
 
       setGeneratedArtworks((current) =>
@@ -741,6 +819,10 @@ export function HomepageClient({ artworks }: Props) {
       setFrameIndex(frameIndexForId(lockedArtwork.frameId));
       setIsComposing(false);
       setShareStatus(null);
+
+      if (lockedArtwork.shareUrl?.startsWith("/")) {
+        window.history.replaceState(null, "", lockedArtwork.shareUrl);
+      }
     } catch (error) {
       setFinalizeError(error instanceof Error ? error.message : "Unable to finalize artwork.");
     } finally {
@@ -753,7 +835,7 @@ export function HomepageClient({ artworks }: Props) {
 
     const shareTarget =
       selectedArtwork.shareUrl ??
-      (selectedArtwork.slug ? `/artwork/${selectedArtwork.slug}` : selectedArtwork.imageUrl);
+      (selectedArtwork.published ? `/artwork/${selectedArtwork.id}` : selectedArtwork.imageUrl);
     const link = absoluteUrl(shareTarget);
 
     try {
@@ -990,10 +1072,7 @@ export function HomepageClient({ artworks }: Props) {
                   <button
                     type="button"
                     className="museum-card-close"
-                    onClick={() => {
-                      setSelectedId(null);
-                      setSelectedTileKey(null);
-                    }}
+                    onClick={clearSelectedArtwork}
                   >
                     Close
                   </button>

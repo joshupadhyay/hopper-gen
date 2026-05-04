@@ -2,12 +2,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { appConfig } from "@/lib/config";
+import { getArtworkById } from "@/lib/db";
 import { modalFileUrl } from "@/lib/modal";
-import { getArtworkBySlug } from "@/lib/db";
 import { staticSampleFiles } from "@/lib/static-samples";
 
 type Props = {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ artworkId: string }>;
 };
 
 function isLocalMode() {
@@ -30,10 +30,13 @@ function outputImageUrl(relativePath: string) {
 }
 
 export async function GET(_request: Request, { params }: Props) {
-  const { slug } = await params;
+  const { artworkId } = await params;
+  const sampleSlug = artworkId.startsWith("sample-")
+    ? artworkId.replace(/^sample-/, "")
+    : artworkId;
 
-  if (slug in staticSampleFiles) {
-    const sampleFile = staticSampleFiles[slug];
+  if (sampleSlug in staticSampleFiles) {
+    const sampleFile = staticSampleFiles[sampleSlug];
 
     if (!isLocalMode()) {
       const remoteUrl = sampleUrl(sampleFile);
@@ -57,7 +60,7 @@ export async function GET(_request: Request, { params }: Props) {
     }
   }
 
-  const artwork = await getArtworkBySlug(slug);
+  const artwork = await getArtworkById(artworkId);
 
   if (!artwork) {
     return new Response("Not found", { status: 404 });

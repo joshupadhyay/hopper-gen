@@ -1,17 +1,23 @@
 import { randomBytes } from "node:crypto";
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { appConfig } from "@/lib/config";
 import {
   base64Url,
   createCodeChallenge,
   getXCallbackUrl,
+  X_OAUTH_RETURN_COOKIE,
   X_OAUTH_STATE_COOKIE,
   X_OAUTH_VERIFIER_COOKIE,
 } from "@/lib/x-auth";
 
 const OAUTH_COOKIE_MAX_AGE = 10 * 60;
+
+const requestSchema = z.object({
+  returnTo: z.string().optional(),
+});
 
 function getCookieOptions(callbackUrl: string) {
   return {
@@ -32,6 +38,8 @@ export async function POST(request: Request) {
   }
 
   const callbackUrl = getXCallbackUrl(request);
+  const payload = requestSchema.safeParse(await request.json().catch(() => ({})));
+  const returnTo = payload.success ? payload.data.returnTo : undefined;
   const state = base64Url(randomBytes(32));
   const verifier = base64Url(randomBytes(64));
   const authorizeUrl = new URL("https://x.com/i/oauth2/authorize");
@@ -52,6 +60,10 @@ export async function POST(request: Request) {
 
   response.cookies.set(X_OAUTH_STATE_COOKIE, state, cookieOptions);
   response.cookies.set(X_OAUTH_VERIFIER_COOKIE, verifier, cookieOptions);
+
+  if (returnTo?.startsWith("/")) {
+    response.cookies.set(X_OAUTH_RETURN_COOKIE, returnTo, cookieOptions);
+  }
 
   return response;
 }

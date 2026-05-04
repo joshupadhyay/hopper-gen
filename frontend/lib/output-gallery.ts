@@ -13,6 +13,7 @@ export type OutputGalleryRecord = {
   relativePath: string;
   imageUrl: string;
   prompt: string | null;
+  published: boolean;
   isDraft: boolean;
   isLocked: boolean;
   shareUrl: string | null;
@@ -91,6 +92,7 @@ async function collectPngFiles(directory: string, root = directory): Promise<Out
           relativePath,
           imageUrl: imageUrlFromPath(relativePath),
           prompt: null,
+          published: true,
           isDraft: false,
           isLocked: true,
           shareUrl: null,

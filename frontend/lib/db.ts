@@ -139,6 +139,12 @@ type ArtworkRow = {
   user_prompt: string;
 };
 
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
+
 function mapGeneration(row: GenerationRow): GenerationRecord {
   return {
     id: row.id,
@@ -354,6 +360,68 @@ export async function listCanvasArtworks(limit = 60) {
   `;
 
   return rows.map(mapArtwork);
+}
+
+export async function getGenerationById(id: string) {
+  if (!appConfig.databaseUrl) {
+    return null;
+  }
+
+  if (!isUuid(id)) {
+    return null;
+  }
+
+  await ensureSchema();
+  const [row] = await getSql()<GenerationRow[]>`
+    select *
+    from generations
+    where id = ${id}
+    limit 1;
+  `;
+
+  return row ? mapGeneration(row) : null;
+}
+
+export async function getArtworkByGenerationId(generationId: string) {
+  if (!appConfig.databaseUrl) {
+    return null;
+  }
+
+  if (!isUuid(generationId)) {
+    return null;
+  }
+
+  await ensureSchema();
+  const [row] = await getSql()<ArtworkRow[]>`
+    select a.*, g.modal_path, g.content_type, g.user_prompt
+    from artworks a
+    join generations g on g.id = a.generation_id
+    where a.generation_id = ${generationId}
+    limit 1;
+  `;
+
+  return row ? mapArtwork(row) : null;
+}
+
+export async function getArtworkById(id: string) {
+  if (!appConfig.databaseUrl) {
+    return null;
+  }
+
+  if (!isUuid(id)) {
+    return null;
+  }
+
+  await ensureSchema();
+  const [row] = await getSql()<ArtworkRow[]>`
+    select a.*, g.modal_path, g.content_type, g.user_prompt
+    from artworks a
+    join generations g on g.id = a.generation_id
+    where a.id = ${id}
+    limit 1;
+  `;
+
+  return row ? mapArtwork(row) : null;
 }
 
 export async function getArtworkBySlug(slug: string) {

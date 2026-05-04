@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { appConfig } from "@/lib/config";
 import {
   getXCallbackUrl,
+  X_OAUTH_RETURN_COOKIE,
   X_OAUTH_STATE_COOKIE,
   X_OAUTH_VERIFIER_COOKIE,
 } from "@/lib/x-auth";
@@ -31,7 +32,8 @@ const X_REFRESH_TOKEN_COOKIE = "hopper_x_refresh_token";
 const X_PROFILE_COOKIE = "hopper_x_profile";
 
 function getRedirectUrl(request: NextRequest, status: string) {
-  const url = new URL("/", request.url);
+  const returnTo = request.cookies.get(X_OAUTH_RETURN_COOKIE)?.value;
+  const url = new URL(returnTo?.startsWith("/") ? returnTo : "/", request.url);
   url.searchParams.set("xAuth", status);
   return url;
 }
@@ -178,6 +180,7 @@ export async function GET(request: NextRequest) {
 
     response.cookies.delete(X_OAUTH_STATE_COOKIE);
     response.cookies.delete(X_OAUTH_VERIFIER_COOKIE);
+    response.cookies.delete(X_OAUTH_RETURN_COOKIE);
 
     return response;
   } catch {
