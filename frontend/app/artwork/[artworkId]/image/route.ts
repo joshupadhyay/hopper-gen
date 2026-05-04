@@ -70,5 +70,16 @@ export async function GET(_request: Request, { params }: Props) {
     return Response.redirect(outputImageUrl(artwork.modalPath), 302);
   }
 
-  return Response.redirect(modalFileUrl(artwork.modalPath), 302);
+  const response = await fetch(modalFileUrl(artwork.modalPath), { cache: "no-store" });
+
+  if (!response.ok || !response.body) {
+    return new Response("Not found", { status: response.status || 404 });
+  }
+
+  return new Response(response.body, {
+    headers: {
+      "content-type": response.headers.get("content-type") ?? artwork.contentType,
+      "cache-control": "no-store",
+    },
+  });
 }
