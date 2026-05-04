@@ -30,8 +30,8 @@ type CanvasArtworkPlacement = {
 
 type GenerateResponse = {
   callId: string;
-  runName: string;
   generationId: string;
+  modalPath?: string;
   error?: string;
 };
 
@@ -311,7 +311,6 @@ export function HomepageClient({ artworks }: Props) {
   const [frameIndex, setFrameIndex] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [author, setAuthor] = useState("");
   const [showFrameHint, setShowFrameHint] = useState(false);
   const [isTwitterConnectPending, setIsTwitterConnectPending] = useState(false);
@@ -460,7 +459,6 @@ export function HomepageClient({ artworks }: Props) {
     setFrameIndex(frameIndexForId(artwork.frameId));
     setIsComposing(false);
     setTitle(artwork.title);
-    setDescription(artwork.description);
     setAuthor(artwork.attribution === "hopper style" ? "" : artwork.attribution);
     setFinalizeError(null);
     setShareStatus(null);
@@ -484,7 +482,6 @@ export function HomepageClient({ artworks }: Props) {
       return;
     }
 
-    const runName = crypto.randomUUID();
     setIsGenerating(true);
     setGenerationError(null);
     setGenerationStatus("Starting generation...");
@@ -496,7 +493,7 @@ export function HomepageClient({ artworks }: Props) {
           "content-type": "application/json",
           [OWNER_TOKEN_HEADER]: ownerToken || readOwnerToken(),
         },
-        body: JSON.stringify({ prompt, runName }),
+        body: JSON.stringify({ prompt }),
       });
       const spawnPayload = await readJsonResponse<GenerateResponse>(spawnResponse);
 
@@ -538,7 +535,7 @@ export function HomepageClient({ artworks }: Props) {
           generationId: statusPayload.generationId ?? spawnPayload.generationId,
           slug: null,
           title: titleFromPrompt(prompt),
-          description: "",
+          description: prompt,
           attribution: "",
           frameId: "frameless",
           date: new Date().toISOString(),
@@ -556,7 +553,6 @@ export function HomepageClient({ artworks }: Props) {
         setFrameIndex(0);
         setIsComposing(true);
         setTitle(generatedArtwork.title);
-        setDescription("");
         setAuthor("");
         setFinalizeError(null);
         setGenerationPrompt("");
@@ -636,13 +632,7 @@ export function HomepageClient({ artworks }: Props) {
     if (!selectedArtwork?.generationId || isFinalizing) return;
 
     const nextTitle = title.trim() || selectedArtwork.title || "Untitled";
-    const nextDescription = description.trim();
     const nextAttribution = author.trim() || "anonymous";
-
-    if (!nextDescription) {
-      setFinalizeError("Add a short description.");
-      return;
-    }
 
     setIsFinalizing(true);
     setFinalizeError(null);
@@ -657,7 +647,6 @@ export function HomepageClient({ artworks }: Props) {
         body: JSON.stringify({
           generationId: selectedArtwork.generationId,
           title: nextTitle,
-          description: nextDescription,
           attribution: nextAttribution,
           frameId: activeFrame.id,
         }),
@@ -879,20 +868,6 @@ export function HomepageClient({ artworks }: Props) {
                 </label>
 
                 <label>
-                  <span>Description</span>
-                  <textarea
-                    value={description}
-                    onChange={(event) => {
-                      setDescription(event.target.value);
-                      setFinalizeError(null);
-                    }}
-                    placeholder="Add a short note"
-                    maxLength={320}
-                    rows={4}
-                  />
-                </label>
-
-                <label>
                   <span>By</span>
                   <div className="author-row">
                     <input
@@ -924,7 +899,7 @@ export function HomepageClient({ artworks }: Props) {
                 </label>
 
                 <div className="museum-card-foot">
-                  <span className="metadata-note">{description.length}/320</span>
+                  <span className="metadata-note">Prompt becomes the description</span>
                   <button type="submit" disabled={isFinalizing}>
                     {isFinalizing ? "Saving" : "Save"}
                   </button>

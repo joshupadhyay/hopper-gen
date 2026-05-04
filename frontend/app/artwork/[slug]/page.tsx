@@ -66,18 +66,13 @@ export default async function ArtworkPage({ params }: Props) {
         </p>
 
         <div className="prompt-summary">
-          <strong>Description</strong>
+          <strong>Prompt</strong>
           <p>{artwork.description}</p>
         </div>
 
         <div className="prompt-summary">
           <strong>Attribution</strong>
           <p>{artwork.attribution}</p>
-        </div>
-
-        <div className="prompt-summary">
-          <strong>Prompt</strong>
-          <p>{artwork.userPrompt}</p>
         </div>
 
         <div className="prompt-summary">

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import postgres from "postgres";
 import slugify from "slugify";
 
@@ -142,7 +144,6 @@ type ArtworkRow = {
 function mapGeneration(row: GenerationRow): GenerationRecord {
   return {
     id: row.id,
-    clientRunId: row.client_run_id,
     userPrompt: row.user_prompt,
     fullPrompt: row.full_prompt,
     modalPath: row.modal_path,
@@ -173,10 +174,8 @@ function mapArtwork(row: ArtworkRow): ArtworkRecord {
 }
 
 export async function createGeneration(input: {
-  clientRunId: string;
   userPrompt: string;
   fullPrompt: string;
-  modalPath: string;
   contentType: string;
   width: number;
   height: number;
@@ -184,8 +183,11 @@ export async function createGeneration(input: {
   status?: "pending" | "generated";
 }) {
   await ensureSchema();
+  const generationId = randomUUID();
+  const modalPath = `generated/${generationId}.png`;
   const [row] = await getSql()<GenerationRow[]>`
     insert into generations (
+      id,
       client_run_id,
       user_prompt,
       full_prompt,
@@ -196,24 +198,17 @@ export async function createGeneration(input: {
       creator_token_hash,
       status
     ) values (
-      ${input.clientRunId},
+      ${generationId},
+      ${generationId},
       ${input.userPrompt},
       ${input.fullPrompt},
-      ${input.modalPath},
+      ${modalPath},
       ${input.contentType},
       ${input.width},
       ${input.height},
       ${input.creatorTokenHash},
       ${input.status ?? "pending"}
     )
-    on conflict (client_run_id) do update set
-      user_prompt = excluded.user_prompt,
-      full_prompt = excluded.full_prompt,
-      modal_path = excluded.modal_path,
-      content_type = excluded.content_type,
-      width = excluded.width,
-      height = excluded.height,
-      creator_token_hash = coalesce(generations.creator_token_hash, excluded.creator_token_hash)
     returning *;
   `;
 
@@ -247,7 +242,6 @@ export async function finalizeArtwork(input: {
   generationId: string;
   ownerTokenHash: string;
   title: string;
-  description: string;
   attribution: string;
   frameId: string;
 }) {
@@ -315,7 +309,7 @@ export async function finalizeArtwork(input: {
       ${input.generationId},
       ${slug},
       ${input.title.trim()},
-      ${input.description.trim()},
+      ${generationRow.user_prompt.trim()},
       ${input.attribution.trim()},
       ${input.frameId.trim()}
     )

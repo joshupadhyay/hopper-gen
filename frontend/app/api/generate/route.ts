@@ -9,7 +9,6 @@ import { isBlankPrompt, prefixPrompt } from "@/lib/prefix";
 
 const requestSchema = z.object({
   prompt: z.string(),
-  runName: z.string().uuid(),
 });
 
 export async function POST(request: Request) {
@@ -24,13 +23,10 @@ export async function POST(request: Request) {
     }
 
     const fullPrompt = prefixPrompt(payload.prompt);
-    const modalPath = `generated/${payload.runName}.png`;
     const ownerTokenHash = ownerHashFromRequest(request);
     const generation = await createGeneration({
-      clientRunId: payload.runName,
       userPrompt: payload.prompt.trim(),
       fullPrompt,
-      modalPath,
       contentType: "image/png",
       width: appConfig.generationDefaults.width,
       height: appConfig.generationDefaults.height,
@@ -39,7 +35,7 @@ export async function POST(request: Request) {
     });
     const spawn = await spawnViaModal({
       prompt: fullPrompt,
-      runName: payload.runName,
+      runName: generation.id,
       adapterName: appConfig.generationDefaults.adapterName,
       guidanceScale: appConfig.generationDefaults.guidanceScale,
       numSteps: appConfig.generationDefaults.numSteps,
@@ -51,6 +47,7 @@ export async function POST(request: Request) {
       callId: spawn.callId,
       runName: spawn.runName,
       generationId: generation.id,
+      modalPath: generation.modalPath,
     });
   } catch (error) {
     const message =

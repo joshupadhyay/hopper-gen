@@ -7,6 +7,14 @@ type Props = {
   params: Promise<{ callId: string }>;
 };
 
+function generationIdFromModalPath(modalPath: string) {
+  const match = /^generated\/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.png$/i.exec(
+    modalPath,
+  );
+
+  return match?.[1] ?? null;
+}
+
 export async function GET(request: Request, { params }: Props) {
   try {
     const { callId } = await params;
@@ -29,9 +37,10 @@ export async function GET(request: Request, { params }: Props) {
       const height = status.result.height ?? 1024;
       const contentType =
         status.result.contentType ?? status.result.content_type ?? "image/png";
-      const generation = generationId
+      const resolvedGenerationId = generationId ?? generationIdFromModalPath(modalPath);
+      const generation = resolvedGenerationId
         ? await completeGeneration({
-            generationId,
+            generationId: resolvedGenerationId,
             modalPath,
             contentType,
             width,
@@ -41,7 +50,7 @@ export async function GET(request: Request, { params }: Props) {
 
       return NextResponse.json({
         status: "complete",
-        generationId: generation?.id ?? generationId ?? undefined,
+        generationId: generation?.id ?? resolvedGenerationId ?? undefined,
         imageUrl: localImageUrl,
         remoteImageUrl: modalFileUrl(modalPath),
         width,

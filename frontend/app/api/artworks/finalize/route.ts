@@ -9,7 +9,6 @@ const allowedFrames = ["birch", "dark-wood", "gold-ornate", "metal", "frameless"
 const requestSchema = z.object({
   generationId: z.string().uuid(),
   title: z.string().trim().min(1).max(120),
-  description: z.string().trim().min(1).max(320),
   attribution: z.string().trim().min(1).max(120),
   frameId: z.string().refine((value) => allowedFrames.includes(value), {
     message: "Choose a valid frame.",
@@ -32,7 +31,6 @@ export async function POST(request: Request) {
       generationId: payload.generationId,
       ownerTokenHash,
       title: payload.title,
-      description: payload.description,
       attribution: payload.attribution,
       frameId: payload.frameId,
     });

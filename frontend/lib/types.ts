@@ -1,6 +1,5 @@
 export type GenerationRecord = {
   id: string;
-  clientRunId: string;
   userPrompt: string;
   fullPrompt: string;
   modalPath: string;
