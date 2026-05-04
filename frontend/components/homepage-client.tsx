@@ -412,14 +412,25 @@ export function HomepageClient({ artworks }: Props) {
 
       if (isTyping) return;
 
-      if (event.key === "ArrowRight" && isDraftSelected) {
-        event.preventDefault();
-        setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length));
-      }
+      const isArrowKey =
+        event.key === "ArrowRight" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowUp" ||
+        event.key === "ArrowDown";
 
-      if (event.key === "ArrowLeft" && isDraftSelected) {
+      if (isArrowKey) {
         event.preventDefault();
-        setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length));
+        event.stopPropagation();
+
+        if (event.key === "ArrowRight" && isDraftSelected) {
+          setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length));
+        }
+
+        if (event.key === "ArrowLeft" && isDraftSelected) {
+          setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length));
+        }
+
+        return;
       }
 
       if (event.key === "Enter" && isDraftSelected) {
