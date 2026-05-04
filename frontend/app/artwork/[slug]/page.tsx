@@ -29,6 +29,31 @@ function framePreviewClassName(frameId: string) {
   );
 }
 
+function xProfileUrl(attribution: string | null | undefined) {
+  const handle = attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[1];
+
+  if (handle?.toLowerCase() === "hopbot") {
+    return null;
+  }
+
+  return handle ? `https://twitter.com/${handle}` : null;
+}
+
+function ArtworkAttribution({ value }: { value: string | null | undefined }) {
+  const attribution = value?.trim() || "anonymous";
+  const profileUrl = xProfileUrl(attribution);
+
+  if (!profileUrl) {
+    return <>{attribution}</>;
+  }
+
+  return (
+    <a href={profileUrl} target="_blank" rel="noreferrer">
+      {attribution}
+    </a>
+  );
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const artwork = (await getArtworkBySlug(slug)) ?? getStaticSample(slug);
@@ -99,7 +124,9 @@ export default async function ArtworkPage({ params }: Props) {
 
               <div className="museum-label-copy">
                 <h1>{artwork.title}</h1>
-                <p className="museum-artist">{artwork.attribution || "anonymous"}</p>
+                <p className="museum-artist">
+                  <ArtworkAttribution value={artwork.attribution} />
+                </p>
                 <p className="museum-date">{formatDisplayDate(artwork.publishedAt)}</p>
                 <p className="museum-prompt">
                   <strong>Prompt:</strong> <em>{artwork.userPrompt || artwork.description}</em>

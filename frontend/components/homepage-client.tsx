@@ -164,6 +164,31 @@ function absoluteUrl(pathOrUrl: string) {
   return new URL(pathOrUrl, window.location.origin).toString();
 }
 
+function xProfileUrl(attribution: string | null | undefined) {
+  const handle = attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[1];
+
+  if (handle?.toLowerCase() === "hopbot") {
+    return null;
+  }
+
+  return handle ? `https://twitter.com/${handle}` : null;
+}
+
+function ArtworkAttribution({ value }: { value: string | null | undefined }) {
+  const attribution = value?.trim() || "anonymous";
+  const profileUrl = xProfileUrl(attribution);
+
+  if (!profileUrl) {
+    return <>{attribution}</>;
+  }
+
+  return (
+    <a href={profileUrl} target="_blank" rel="noreferrer">
+      {attribution}
+    </a>
+  );
+}
+
 function readLayoutSeed() {
   if (typeof window === "undefined") return null;
 
@@ -952,7 +977,9 @@ export function HomepageClient({ artworks }: Props) {
 
                   <div className="museum-label-copy">
                     <h2>{selectedArtwork.title}</h2>
-                    <p className="museum-artist">{selectedArtwork.attribution || "anonymous"}</p>
+                    <p className="museum-artist">
+                      <ArtworkAttribution value={selectedArtwork.attribution} />
+                    </p>
                     <p className="museum-date">{formatMuseumDate(selectedArtwork.date)}</p>
                     <p className="museum-prompt">
                       <strong>Prompt:</strong>{" "}
