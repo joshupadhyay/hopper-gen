@@ -1,16 +1,33 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ArtworkActions } from "@/components/artwork-actions";
 import { appConfig } from "@/lib/config";
 import { formatDisplayDate } from "@/lib/date";
 import { getArtworkBySlug } from "@/lib/db";
 import { getStaticSample } from "@/lib/static-samples";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
+
+function framePreviewClassName(frameId: string) {
+  return cn(
+    "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
+    frameId === "birch" &&
+      "-inset-[15px] border-[15px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+    frameId === "dark-wood" &&
+      "-inset-[15px] border-[15px] border-[#251912] shadow-[inset_0_0_0_2px_#6b4d31,inset_0_0_0_6px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
+    frameId === "gold-ornate" &&
+      "-inset-[17px] border-[17px] border-[#b9852c] shadow-[inset_0_0_0_4px_rgba(255,246,188,0.75),0_34px_76px_rgba(70,48,19,0.24)] [border-style:ridge]",
+    frameId === "metal" &&
+      "-inset-[13px] border-[13px] border-[#a9adb0] shadow-[inset_0_0_0_2px_#d7dbdc,inset_0_0_0_5px_#747a7e,0_34px_76px_rgba(33,28,24,0.18)]",
+    frameId === "frameless" && "hidden",
+  );
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -41,43 +58,55 @@ export default async function ArtworkPage({ params }: Props) {
     notFound();
   }
 
+  const imageUrl = `/artwork/${artwork.slug}/image`;
+  const shareUrl = `${appConfig.siteUrl}/artwork/${artwork.slug}`;
+
   return (
-    <main className="detail-shell">
-      <section className="art-stage">
-        <div className="frame">
-          <img
-            alt={artwork.title}
-            className="art-image"
-            src={`/artwork/${artwork.slug}/image`}
-          />
-        </div>
-        <div className="plaque">
-          <strong>{artwork.title}</strong>
-          <span>{artwork.attribution}</span>
-          <span>{formatDisplayDate(artwork.publishedAt)}</span>
-        </div>
-      </section>
+    <main className="canvas-page artwork-permalink-page is-focused">
+      <div className="permalink-backdrop" aria-hidden="true">
+        <img src={imageUrl} alt="" />
+      </div>
 
-      <section className="detail-sidebar">
-        <p className="eyebrow">Published Work</p>
-        <h1>{artwork.title}</h1>
-        <p className="lede">
-          A public permalink for a Hopper-style image with a framed detail view.
-        </p>
+      <section className="focus-workflow is-viewing" aria-label="Artwork detail">
+        <div className="focus-viewer">
+          <div className="focus-stage">
+            <div
+              className={cn(
+                "fixed-artwork-preview locked-artwork-preview",
+                artwork.frameId !== "frameless" && "has-active-frame",
+              )}
+            >
+              <img alt={artwork.title} src={imageUrl} />
+              {artwork.frameId !== "frameless" ? (
+                <span key={artwork.frameId} className={framePreviewClassName(artwork.frameId)} />
+              ) : null}
+            </div>
+          </div>
 
-        <div className="prompt-summary">
-          <strong>Prompt</strong>
-          <p>{artwork.description}</p>
-        </div>
+          <div className="museum-detail-stack">
+            <ArtworkActions
+              title={artwork.title}
+              shareUrl={shareUrl}
+              downloadUrl={`/artwork/${artwork.slug}/download`}
+            />
 
-        <div className="prompt-summary">
-          <strong>Attribution</strong>
-          <p>{artwork.attribution}</p>
-        </div>
+            <section className="museum-card viewing-card" aria-label="Artwork details">
+              <div className="museum-card-head">
+                <a className="museum-card-close" href="/">
+                  Close
+                </a>
+              </div>
 
-        <div className="prompt-summary">
-          <strong>Permalink</strong>
-          <p>{`${appConfig.siteUrl}/artwork/${artwork.slug}`}</p>
+              <div className="museum-label-copy">
+                <h1>{artwork.title}</h1>
+                <p className="museum-artist">{artwork.attribution || "anonymous"}</p>
+                <p className="museum-date">{formatDisplayDate(artwork.publishedAt)}</p>
+                <p className="museum-prompt">
+                  <strong>Prompt:</strong> <em>{artwork.userPrompt || artwork.description}</em>
+                </p>
+              </div>
+            </section>
+          </div>
         </div>
       </section>
     </main>
