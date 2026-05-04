@@ -10,6 +10,30 @@ function getNumberEnv(name: string, fallback: number) {
   return parsed;
 }
 
+function withHttps(url: string) {
+  if (/^https?:\/\//i.test(url)) {
+    return url.replace(/\/$/, "");
+  }
+
+  return `https://${url.replace(/\/$/, "")}`;
+}
+
+function getSiteUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const isVercel = process.env.VERCEL === "1";
+
+  if (configuredUrl && !(isVercel && configuredUrl.includes("localhost"))) {
+    return withHttps(configuredUrl);
+  }
+
+  const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+  if (vercelUrl) {
+    return withHttps(vercelUrl);
+  }
+
+  return "http://localhost:3000";
+}
+
 export const appConfig = {
   databaseUrl: process.env.DATABASE_URL,
   hopperEnv: process.env.HOPPER_ENV ?? process.env.NEXT_PUBLIC_HOPPER_ENV ?? "local",
@@ -18,7 +42,7 @@ export const appConfig = {
   modalKey: process.env.MODAL_KEY,
   modalSecret: process.env.MODAL_SECRET,
   sampleImageBaseUrl: process.env.SAMPLE_IMAGE_BASE_URL,
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  siteUrl: getSiteUrl(),
   generationDefaults: {
     adapterName: process.env.HOPPER_ADAPTER_NAME ?? "v1",
     guidanceScale: getNumberEnv("HOPPER_GUIDANCE_SCALE", 7.5),

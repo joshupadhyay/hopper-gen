@@ -12,12 +12,13 @@ export function ArtworkActions({ shareUrl, downloadUrl, title }: ArtworkActionsP
   const [shareStatus, setShareStatus] = useState<string | null>(null);
 
   async function shareArtwork() {
+    const absoluteUrl = new URL(shareUrl, window.location.origin).toString();
+
     try {
-      const absoluteUrl = new URL(shareUrl, window.location.origin).toString();
       await navigator.clipboard.writeText(absoluteUrl);
       setShareStatus("Link copied.");
     } catch {
-      setShareStatus(shareUrl);
+      setShareStatus(absoluteUrl);
     }
   }
 
