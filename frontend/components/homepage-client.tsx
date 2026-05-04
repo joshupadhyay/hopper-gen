@@ -908,32 +908,59 @@ export function HomepageClient({ artworks }: Props) {
                 {finalizeError ? <p className="saved-note error-note">{finalizeError}</p> : null}
               </form>
             ) : (
-              <section className="museum-card viewing-card" aria-label="Artwork details">
-                <div className="museum-card-head">
-                  <button
-                    type="button"
-                    className="museum-card-close"
-                    onClick={() => {
-                      setSelectedId(null);
-                      setSelectedTileKey(null);
-                    }}
-                  >
-                    Close
-                  </button>
+              <div className="museum-detail-stack">
+                <div className="museum-action-stack">
+                  <div className="museum-actions" aria-label="Artwork actions">
+                    <button type="button" className="share-button" onClick={shareArtwork}>
+                      Share
+                    </button>
+                    <a
+                      className="download-button"
+                      href={
+                        selectedArtwork.slug
+                          ? `/artwork/${selectedArtwork.slug}/download`
+                          : selectedArtwork.imageUrl
+                      }
+                      download
+                      aria-label={`Download ${selectedArtwork.title}`}
+                      title={`Download ${selectedArtwork.title}`}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1Zm-7 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                    </a>
+                  </div>
+                  {shareStatus ? <p className="saved-note">{shareStatus}</p> : null}
                 </div>
 
-                <div className="museum-label-copy">
-                  <h2>{selectedArtwork.title}</h2>
-                  <p className="museum-artist">{selectedArtwork.attribution || "anonymous"}</p>
-                  <p className="museum-date">{formatMuseumDate(selectedArtwork.date)}</p>
-                  <p className="museum-description">{selectedArtwork.description}</p>
-                </div>
+                <section className="museum-card viewing-card" aria-label="Artwork details">
+                  <div className="museum-card-head">
+                    <button
+                      type="button"
+                      className="museum-card-close"
+                      onClick={() => {
+                        setSelectedId(null);
+                        setSelectedTileKey(null);
+                      }}
+                    >
+                      Close
+                    </button>
+                  </div>
 
-                <button type="button" className="share-button" onClick={shareArtwork}>
-                  Share
-                </button>
-                {shareStatus ? <p className="saved-note">{shareStatus}</p> : null}
-              </section>
+                  <div className="museum-label-copy">
+                    <h2>{selectedArtwork.title}</h2>
+                    <p className="museum-artist">{selectedArtwork.attribution || "anonymous"}</p>
+                    <p className="museum-date">{formatMuseumDate(selectedArtwork.date)}</p>
+                    <p className="museum-prompt">
+                      <strong>Prompt:</strong>{" "}
+                      <em>{selectedArtwork.prompt || selectedArtwork.description}</em>
+                    </p>
+                  </div>
+                </section>
+              </div>
             )}
           </div>
         </aside>
