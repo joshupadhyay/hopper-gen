@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { appConfig } from "@/lib/config";
+import { createGeneration } from "@/lib/db";
 import { spawnViaModal } from "@/lib/modal";
+import { ownerHashFromRequest } from "@/lib/ownership";
 import { isBlankPrompt, prefixPrompt } from "@/lib/prefix";
 
 const requestSchema = z.object({
   prompt: z.string(),
-  runName: z.string().uuid(),
 });
 
 export async function POST(request: Request) {
@@ -22,9 +23,19 @@ export async function POST(request: Request) {
     }
 
     const fullPrompt = prefixPrompt(payload.prompt);
+    const ownerTokenHash = ownerHashFromRequest(request);
+    const generation = await createGeneration({
+      userPrompt: payload.prompt.trim(),
+      fullPrompt,
+      contentType: "image/png",
+      width: appConfig.generationDefaults.width,
+      height: appConfig.generationDefaults.height,
+      creatorTokenHash: ownerTokenHash,
+      status: "pending",
+    });
     const spawn = await spawnViaModal({
       prompt: fullPrompt,
-      runName: payload.runName,
+      runName: generation.id,
       adapterName: appConfig.generationDefaults.adapterName,
       guidanceScale: appConfig.generationDefaults.guidanceScale,
       numSteps: appConfig.generationDefaults.numSteps,
@@ -32,7 +43,12 @@ export async function POST(request: Request) {
       height: appConfig.generationDefaults.height,
     });
 
-    return NextResponse.json({ callId: spawn.callId, runName: spawn.runName });
+    return NextResponse.json({
+      callId: spawn.callId,
+      runName: spawn.runName,
+      generationId: generation.id,
+      modalPath: generation.modalPath,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Generation failed unexpectedly.";

@@ -43,24 +43,37 @@ delivery.
 
 ## Generation flow
 
-1. Frontend creates a client run id before calling generation.
-2. Backend records a pending/generated `images` or `generations` row with that client run id.
-3. Modal generates the image and writes it to Modal Volume.
-4. Backend receives or polls the Modal result.
-5. Backend promotes the image to R2.
-6. Backend updates `images.storage_provider = 'r2'`, `storage_key`, `checksum_sha256`, dimensions, and
+1. Frontend submits the prompt without creating an image identifier.
+2. Backend creates the pending `generations` row and uses `generations.id` as the canonical image id.
+3. Backend sends `generations.id` to Modal as `runName`.
+4. Modal generates the image and writes `generated/<generation.id>.png` to Modal Volume.
+5. Backend receives or polls the Modal result and updates that same generation row.
+6. Backend promotes the image to R2.
+7. Backend updates `images.storage_provider = 'r2'`, `storage_key`, `checksum_sha256`, dimensions, and
    status.
-7. User may title/publish immediately or later.
-8. Publishing creates/updates an `artworks` row with title, attribution, frame, visibility, and
-   `published_index`.
+8. User may title/publish immediately or later.
+9. Publishing creates/updates an `artworks` row with title, prompt-derived description, attribution,
+   frame, visibility, and `published_index`.
+
+The existing `generations.client_run_id` column is a compatibility alias for older rows and should
+match `generations.id` for new normal web generations.
+
+## Share permalink flow
+
+Finalizing an image creates an `artworks` row with a unique human-readable slug. The public share URL is
+`/artwork/<slug>`, and that page renders the artwork metadata while its image route
+`/artwork/<slug>/image` looks up the artwork, reads the linked generation row, and redirects to the
+actual image bytes.
 
 ## Titling model
 
-The prompt is metadata, not the title.
+The prompt is metadata and also the public artwork description. There is no separate visitor-written
+description field.
 
-- `images.user_prompt`: original user prompt.
-- `images.full_prompt`: final model prompt after system/style prefixing.
+- `generations.user_prompt`: original user prompt.
+- `generations.full_prompt`: final model prompt after system/style prefixing.
 - `artworks.title`: user-facing museum title.
+- `artworks.description`: copy of the original user prompt for public display and sharing metadata.
 - `artworks.attribution_text`: stable display attribution.
 
 If the user does not title the work, publish as `Untitled`. Later we can add an optional generated title

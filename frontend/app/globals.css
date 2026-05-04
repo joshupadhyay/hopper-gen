@@ -277,6 +277,12 @@ img {
   animation: focus-workflow-enter 720ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.focus-viewer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .focus-stage {
   position: absolute;
   top: 50%;
@@ -510,6 +516,103 @@ img {
   transform: translate(0, -50%);
 }
 
+.focus-workflow.is-viewing {
+  display: grid;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.focus-workflow.is-viewing .focus-viewer {
+  display: grid;
+  grid-template-columns: minmax(360px, 1fr) minmax(280px, 380px);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5.5rem);
+  width: min(1180px, calc(100vw - 3rem));
+  height: auto;
+  margin: 0 auto;
+}
+
+.focus-workflow.is-viewing .focus-stage {
+  position: relative;
+  top: auto;
+  left: auto;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  transform: none;
+}
+
+.locked-artwork-preview {
+  width: min(58vw, 680px);
+  max-width: 100%;
+  animation: locked-artwork-enter 560ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.focus-workflow.is-viewing .museum-card {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: 100%;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.viewing-card {
+  align-self: center;
+  gap: 1.2rem;
+  padding: 1.65rem 1.75rem 1.55rem;
+}
+
+.museum-label-copy {
+  display: grid;
+  gap: 0.22rem;
+}
+
+.museum-label-copy h2 {
+  margin: 0;
+  font-family: var(--font-sans), sans-serif;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 800;
+  line-height: 0.98;
+}
+
+.museum-label-copy p {
+  margin: 0;
+}
+
+.museum-artist {
+  font-size: 1.08rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.museum-date {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.museum-description {
+  margin-top: 1.1rem !important;
+  color: rgba(23, 21, 19, 0.66);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.share-button {
+  width: fit-content;
+  min-width: 8.5rem;
+  border-color: rgba(79, 48, 29, 0.28) !important;
+  background: #8f5532 !important;
+  color: #fffdf7 !important;
+  font-weight: 700 !important;
+}
+
+.error-note {
+  color: #8c2f22;
+}
+
 .museum-card-head,
 .museum-card-foot,
 .author-row {
@@ -523,11 +626,23 @@ img {
   justify-content: space-between;
 }
 
+.viewing-card .museum-card-head {
+  justify-content: end;
+  min-height: 0;
+}
+
 .museum-card-head span {
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 0.72rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
+}
+
+.museum-card-close {
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(23, 21, 19, 0.55) !important;
+  padding: 0 !important;
 }
 
 .museum-card label {
@@ -616,6 +731,120 @@ img {
 .saved-note {
   margin: 0;
   line-height: 1.45;
+}
+
+.floating-generate {
+  position: fixed;
+  z-index: 35;
+  right: clamp(1rem, 2.8vw, 2rem);
+  bottom: clamp(1rem, 2.8vw, 2rem);
+  display: grid;
+  justify-items: end;
+  gap: 0.8rem;
+  pointer-events: none;
+}
+
+.floating-prompt {
+  display: grid;
+  gap: 0.45rem;
+  width: min(22rem, calc(100vw - 2rem));
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.75rem) scale(0.98);
+  transition:
+    opacity 260ms ease,
+    transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.floating-generate.is-open .floating-prompt {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.floating-prompt input {
+  width: 100%;
+  border: 1px solid rgba(23, 21, 19, 0.14);
+  background: rgba(255, 253, 247, 0.92);
+  box-shadow: 0 18px 54px rgba(33, 28, 24, 0.13);
+  color: #171513;
+  font: inherit;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  padding: 0.9rem 1rem;
+  outline: none;
+  backdrop-filter: blur(16px);
+}
+
+.floating-prompt input:focus {
+  border-color: rgba(23, 21, 19, 0.34);
+  box-shadow:
+    0 0 0 3px rgba(23, 21, 19, 0.06),
+    0 18px 54px rgba(33, 28, 24, 0.13);
+}
+
+.generation-feedback {
+  min-height: 1rem;
+}
+
+.generation-feedback p,
+.generation-feedback span {
+  display: block;
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.generation-feedback p {
+  color: #8c2f22;
+}
+
+.generation-feedback span {
+  color: rgba(23, 21, 19, 0.62);
+  font-size: 0.78rem;
+}
+
+.generate-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  border: 1px solid rgba(23, 21, 19, 0.16);
+  background: #171513;
+  box-shadow: 0 18px 46px rgba(33, 28, 24, 0.18);
+  color: #fffdf7;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.8rem;
+  line-height: 1;
+  pointer-events: auto;
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.generate-toggle:hover {
+  box-shadow: 0 22px 52px rgba(33, 28, 24, 0.22);
+  transform: translateY(-1px);
+}
+
+.generate-toggle:disabled {
+  cursor: wait;
+  opacity: 0.82;
+  transform: none;
+}
+
+.generate-toggle span:not(.loading-spinner) {
+  transform: translateY(-0.06rem);
+}
+
+.loading-spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid rgba(255, 253, 247, 0.32);
+  border-top-color: #fffdf7;
+  border-radius: 999px;
+  animation: spin 820ms linear infinite;
 }
 
 .about-page {
@@ -976,6 +1205,24 @@ h1 {
   }
 }
 
+@keyframes locked-artwork-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (min-width: 900px) {
   .home-shell {
     grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
@@ -1019,6 +1266,43 @@ h1 {
 }
 
 @media (max-width: 640px) {
+  .focus-workflow {
+    inset: 4.75rem 0 0;
+    padding: 1.25rem;
+    overflow: auto;
+  }
+
+  .focus-workflow.is-viewing .focus-viewer {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    width: min(100%, 520px);
+  }
+
+  .focus-workflow.is-viewing .locked-artwork-preview {
+    width: min(82vw, 420px);
+  }
+
+  .focus-workflow.is-viewing .museum-card {
+    padding: 1.35rem;
+  }
+
+  .focus-stage {
+    width: min(100%, 520px);
+  }
+
+  .focus-workflow.is-composing .focus-stage {
+    transform: translate(-50%, -58%);
+  }
+
+  .focus-workflow.is-composing .museum-card {
+    top: auto;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    width: auto;
+    transform: none;
+  }
+
   .home-shell,
   .detail-shell {
     width: min(100vw - 1rem, 1200px);

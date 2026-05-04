@@ -227,6 +227,9 @@ def files_app():
 
     @web_app.get("/files/{path:path}")
     def files(path: str):
+        # The generator commits files from a different container; reload so this
+        # file-serving container sees freshly generated images immediately.
+        gallery_volume.reload()
         file_path = Path(GALLERY_DIR) / path
         if not file_path.exists():
             raise HTTPException(status_code=404, detail="Not found")

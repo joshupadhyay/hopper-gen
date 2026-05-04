@@ -22,6 +22,13 @@ function sampleUrl(fileName: string) {
   return `${appConfig.sampleImageBaseUrl.replace(/\/$/, "")}/${fileName}`;
 }
 
+function outputImageUrl(relativePath: string) {
+  return `/api/output-images/${relativePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/")}`;
+}
+
 export async function GET(_request: Request, { params }: Props) {
   const { slug } = await params;
 
@@ -54,6 +61,10 @@ export async function GET(_request: Request, { params }: Props) {
 
   if (!artwork) {
     return new Response("Not found", { status: 404 });
+  }
+
+  if (!artwork.modalPath.startsWith("generated/")) {
+    return Response.redirect(outputImageUrl(artwork.modalPath), 302);
   }
 
   return Response.redirect(modalFileUrl(artwork.modalPath), 302);

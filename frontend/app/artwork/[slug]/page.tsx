@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `${artwork.title} | Hopper Studio`,
-    description: `Published by ${artwork.attribution}.`,
+    description: artwork.description || `Published by ${artwork.attribution}.`,
     openGraph: {
       images: [imageUrl],
     },
@@ -66,13 +66,13 @@ export default async function ArtworkPage({ params }: Props) {
         </p>
 
         <div className="prompt-summary">
-          <strong>Attribution</strong>
-          <p>{artwork.attribution}</p>
+          <strong>Prompt</strong>
+          <p>{artwork.description}</p>
         </div>
 
         <div className="prompt-summary">
-          <strong>Prompt</strong>
-          <p>{artwork.userPrompt}</p>
+          <strong>Attribution</strong>
+          <p>{artwork.attribution}</p>
         </div>
 
         <div className="prompt-summary">

@@ -4,10 +4,18 @@ import { basename, extname, relative, resolve, sep } from "node:path";
 export type OutputGalleryRecord = {
   id: string;
   title: string;
+  description: string;
+  attribution: string;
+  frameId: string;
+  slug: string | null;
+  generationId: string | null;
   date: string;
   relativePath: string;
   imageUrl: string;
   prompt: string | null;
+  isDraft: boolean;
+  isLocked: boolean;
+  shareUrl: string | null;
 };
 
 export type OutputGalleryImage = OutputGalleryRecord;
@@ -74,10 +82,18 @@ async function collectPngFiles(directory: string, root = directory): Promise<Out
         {
           id: idFromPath(relativePath),
           title: titleFromPath(relativePath),
+          description: "A study from the local Hopper generation archive.",
+          attribution: "hopper style",
+          frameId: "frameless",
+          slug: null,
+          generationId: null,
           date: fileStat.mtime.toISOString(),
           relativePath,
           imageUrl: imageUrlFromPath(relativePath),
           prompt: null,
+          isDraft: false,
+          isLocked: true,
+          shareUrl: null,
         },
       ];
     }),

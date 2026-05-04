@@ -1,12 +1,10 @@
+import { randomUUID } from "node:crypto";
+
 import postgres from "postgres";
 import slugify from "slugify";
 
 import { appConfig, requireConfigValue } from "@/lib/config";
-import type {
-  ArtworkRecord,
-  GenerationRecord,
-  PublishedArtworkSummary,
-} from "@/lib/types";
+import type { ArtworkRecord, GenerationRecord } from "@/lib/types";
 
 let sql: postgres.Sql | null = null;
 
@@ -43,6 +41,8 @@ async function ensureSchema() {
           width integer not null,
           height integer not null,
           status text not null default 'generated',
+          creator_token_hash text,
+          finalized_at timestamptz,
           created_at timestamptz not null default now()
         );
       `;
@@ -53,7 +53,9 @@ async function ensureSchema() {
           generation_id uuid not null unique references generations(id) on delete cascade,
           slug text not null unique,
           title text not null,
+          description text not null default '',
           attribution text not null,
+          frame_id text not null default 'frameless',
           created_at timestamptz not null default now(),
           published_at timestamptz not null default now()
         );
@@ -83,6 +85,26 @@ async function ensureSchema() {
         create unique index if not exists generations_client_run_id_idx
         on generations (client_run_id);
       `;
+
+      await db`
+        alter table generations
+        add column if not exists creator_token_hash text;
+      `;
+
+      await db`
+        alter table generations
+        add column if not exists finalized_at timestamptz;
+      `;
+
+      await db`
+        alter table artworks
+        add column if not exists description text not null default '';
+      `;
+
+      await db`
+        alter table artworks
+        add column if not exists frame_id text not null default 'frameless';
+      `;
     })();
   }
 
@@ -99,6 +121,8 @@ type GenerationRow = {
   width: number;
   height: number;
   status: string;
+  creator_token_hash: string | null;
+  finalized_at: Date | null;
   created_at: Date;
 };
 
@@ -107,7 +131,9 @@ type ArtworkRow = {
   generation_id: string;
   slug: string;
   title: string;
+  description: string;
   attribution: string;
+  frame_id: string;
   created_at: Date;
   published_at: Date;
   modal_path: string;
@@ -115,15 +141,9 @@ type ArtworkRow = {
   user_prompt: string;
 };
 
-type PublishedArtworkRow = Pick<
-  ArtworkRow,
-  "slug" | "title" | "attribution" | "published_at"
->;
-
 function mapGeneration(row: GenerationRow): GenerationRecord {
   return {
     id: row.id,
-    clientRunId: row.client_run_id,
     userPrompt: row.user_prompt,
     fullPrompt: row.full_prompt,
     modalPath: row.modal_path,
@@ -132,6 +152,7 @@ function mapGeneration(row: GenerationRow): GenerationRecord {
     height: row.height,
     status: row.status,
     createdAt: row.created_at,
+    finalizedAt: row.finalized_at,
   };
 }
 
@@ -141,7 +162,9 @@ function mapArtwork(row: ArtworkRow): ArtworkRecord {
     generationId: row.generation_id,
     slug: row.slug,
     title: row.title,
+    description: row.description,
     attribution: row.attribution,
+    frameId: row.frame_id,
     createdAt: row.created_at,
     publishedAt: row.published_at,
     modalPath: row.modal_path,
@@ -151,32 +174,40 @@ function mapArtwork(row: ArtworkRow): ArtworkRecord {
 }
 
 export async function createGeneration(input: {
-  clientRunId: string;
   userPrompt: string;
   fullPrompt: string;
-  modalPath: string;
   contentType: string;
   width: number;
   height: number;
+  creatorTokenHash: string | null;
+  status?: "pending" | "generated";
 }) {
   await ensureSchema();
+  const generationId = randomUUID();
+  const modalPath = `generated/${generationId}.png`;
   const [row] = await getSql()<GenerationRow[]>`
     insert into generations (
+      id,
       client_run_id,
       user_prompt,
       full_prompt,
       modal_path,
       content_type,
       width,
-      height
+      height,
+      creator_token_hash,
+      status
     ) values (
-      ${input.clientRunId},
+      ${generationId},
+      ${generationId},
       ${input.userPrompt},
       ${input.fullPrompt},
-      ${input.modalPath},
+      ${modalPath},
       ${input.contentType},
       ${input.width},
-      ${input.height}
+      ${input.height},
+      ${input.creatorTokenHash},
+      ${input.status ?? "pending"}
     )
     returning *;
   `;
@@ -184,29 +215,37 @@ export async function createGeneration(input: {
   return mapGeneration(row);
 }
 
-export async function getGeneration(id: string) {
-  if (!appConfig.databaseUrl) {
-    return null;
-  }
-
+export async function completeGeneration(input: {
+  generationId: string;
+  modalPath: string;
+  contentType: string;
+  width: number;
+  height: number;
+}) {
   await ensureSchema();
   const [row] = await getSql()<GenerationRow[]>`
-    select *
-    from generations
-    where id = ${id}
-    limit 1;
+    update generations
+    set
+      modal_path = ${input.modalPath},
+      content_type = ${input.contentType},
+      width = ${input.width},
+      height = ${input.height},
+      status = 'generated'
+    where id = ${input.generationId}
+    returning *;
   `;
 
   return row ? mapGeneration(row) : null;
 }
 
-export async function publishArtwork(input: {
+export async function finalizeArtwork(input: {
   generationId: string;
+  ownerTokenHash: string;
   title: string;
   attribution: string;
+  frameId: string;
 }) {
   await ensureSchema();
-  const baseSlug = slugify(input.title, { lower: true, strict: true }) || "untitled";
 
   const [generationRow] = await getSql()<GenerationRow[]>`
     select *
@@ -219,6 +258,13 @@ export async function publishArtwork(input: {
     throw new Error("Generation not found");
   }
 
+  if (
+    generationRow.creator_token_hash &&
+    generationRow.creator_token_hash !== input.ownerTokenHash
+  ) {
+    throw new Error("Only the creator can finalize this image.");
+  }
+
   const [existing] = await getSql()<ArtworkRow[]>`
     select a.*, g.modal_path, g.content_type, g.user_prompt
     from artworks a
@@ -228,9 +274,10 @@ export async function publishArtwork(input: {
   `;
 
   if (existing) {
-    return mapArtwork(existing);
+    throw new Error("This image has already been finalized.");
   }
 
+  const baseSlug = slugify(input.title, { lower: true, strict: true }) || "untitled";
   let slug = baseSlug;
   let suffix = 1;
 
@@ -255,14 +302,24 @@ export async function publishArtwork(input: {
       generation_id,
       slug,
       title,
-      attribution
+      description,
+      attribution,
+      frame_id
     ) values (
       ${input.generationId},
       ${slug},
       ${input.title.trim()},
-      ${input.attribution.trim()}
+      ${generationRow.user_prompt.trim()},
+      ${input.attribution.trim()},
+      ${input.frameId.trim()}
     )
-    returning *;
+    returning id;
+  `;
+
+  await getSql()`
+    update generations
+    set finalized_at = now()
+    where id = ${input.generationId};
   `;
 
   const [joined] = await getSql()<ArtworkRow[]>`
@@ -276,27 +333,21 @@ export async function publishArtwork(input: {
   return mapArtwork(joined);
 }
 
-export async function listPublishedArtworks(limit = 12) {
+export async function listCanvasArtworks(limit = 60) {
   if (!appConfig.databaseUrl) {
     return [];
   }
 
   await ensureSchema();
-  const rows = await getSql()<PublishedArtworkRow[]>`
-    select slug, title, attribution, published_at
-    from artworks
-    order by published_at desc
+  const rows = await getSql()<ArtworkRow[]>`
+    select a.*, g.modal_path, g.content_type, g.user_prompt
+    from artworks a
+    join generations g on g.id = a.generation_id
+    order by a.published_at desc
     limit ${limit};
   `;
 
-  return rows.map(
-    (row): PublishedArtworkSummary => ({
-      slug: row.slug,
-      title: row.title,
-      attribution: row.attribution,
-      publishedAt: row.published_at,
-    }),
-  );
+  return rows.map(mapArtwork);
 }
 
 export async function getArtworkBySlug(slug: string) {

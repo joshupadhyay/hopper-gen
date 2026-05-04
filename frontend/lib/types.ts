@@ -1,6 +1,5 @@
 export type GenerationRecord = {
   id: string;
-  clientRunId: string;
   userPrompt: string;
   fullPrompt: string;
   modalPath: string;
@@ -9,6 +8,7 @@ export type GenerationRecord = {
   height: number;
   status: string;
   createdAt: Date;
+  finalizedAt: Date | null;
 };
 
 export type ArtworkRecord = {
@@ -16,7 +16,9 @@ export type ArtworkRecord = {
   generationId: string;
   slug: string;
   title: string;
+  description: string;
   attribution: string;
+  frameId: string;
   createdAt: Date;
   publishedAt: Date;
   modalPath: string;
@@ -27,6 +29,8 @@ export type ArtworkRecord = {
 export type PublishedArtworkSummary = {
   slug: string;
   title: string;
+  description: string;
   attribution: string;
+  frameId: string;
   publishedAt: Date;
 };
