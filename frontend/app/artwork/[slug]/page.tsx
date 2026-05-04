@@ -59,7 +59,7 @@ export default async function ArtworkPage({ params }: Props) {
   }
 
   const imageUrl = `/artwork/${artwork.slug}/image`;
-  const shareUrl = `${appConfig.siteUrl}/artwork/${artwork.slug}`;
+  const shareUrl = `/artwork/${artwork.slug}`;
 
   return (
     <main className="canvas-page artwork-permalink-page is-focused">

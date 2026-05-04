@@ -1,5 +1,4 @@
 import { HomepageClient } from "@/components/homepage-client";
-import { appConfig } from "@/lib/config";
 import { listCanvasArtworks } from "@/lib/db";
 import { getOutputGallery } from "@/lib/output-gallery";
 
@@ -24,7 +23,7 @@ export default async function HomePage() {
     prompt: artwork.userPrompt,
     isDraft: false,
     isLocked: true,
-    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.slug}`,
+    shareUrl: `/artwork/${artwork.slug}`,
   }));
   const artworks = [...databaseArtworks, ...localArtworks];
 
