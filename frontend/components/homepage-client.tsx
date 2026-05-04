@@ -596,7 +596,11 @@ export function HomepageClient({
 
     const nextUrl = selectedArtworkUrl(artwork);
     if (nextUrl && nextUrl !== window.location.pathname) {
-      window.location.assign(nextUrl);
+      if (artwork.published) {
+        window.history.replaceState(null, "", nextUrl);
+      } else {
+        window.history.pushState(null, "", nextUrl);
+      }
     }
   }
 
