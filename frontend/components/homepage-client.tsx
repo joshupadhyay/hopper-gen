@@ -62,6 +62,7 @@ const FRAME_TONES: FrameTone[] = [
 const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
 const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
+const X_PROFILE_COOKIE = "hopper_x_profile";
 const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 const HEADER_HIDE_DELAY_MS = 4800;
@@ -156,6 +157,30 @@ function readOwnerToken() {
   const nextToken = createLayoutSeed();
   window.localStorage.setItem(OWNER_TOKEN_STORAGE_KEY, nextToken);
   return nextToken;
+}
+
+function readCookie(name: string) {
+  if (typeof document === "undefined") return null;
+
+  const match = document.cookie
+    .split("; ")
+    .find((cookie) => cookie.startsWith(`${name}=`));
+
+  return match ? decodeURIComponent(match.split("=").slice(1).join("=")) : null;
+}
+
+function decodeBase64UrlJson<T>(value: string) {
+  try {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(
+      normalized.length + ((4 - (normalized.length % 4)) % 4),
+      "=",
+    );
+
+    return JSON.parse(window.atob(padded)) as T;
+  } catch {
+    return null;
+  }
 }
 
 function absoluteUrl(pathOrUrl: string) {
@@ -368,6 +393,33 @@ export function HomepageClient({ artworks }: Props) {
 
   useEffect(() => {
     setOwnerToken(readOwnerToken());
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const xHandle = params.get("xHandle");
+
+    if (xHandle) {
+      setAuthor((current) => current || xHandle);
+      params.delete("xAuth");
+      params.delete("xHandle");
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      );
+      return;
+    }
+
+    const profileCookie = readCookie(X_PROFILE_COOKIE);
+    const profile = profileCookie
+      ? decodeBase64UrlJson<{ username?: string }>(profileCookie)
+      : null;
+
+    if (profile?.username) {
+      setAuthor((current) => current || `@${profile.username}`);
+    }
   }, []);
 
   useEffect(() => {
@@ -612,7 +664,7 @@ export function HomepageClient({ artworks }: Props) {
   async function connectTwitter() {
     setIsTwitterConnectPending(true);
     try {
-      const response = await fetch("/api/auth/twitter/start", { method: "POST" });
+      const response = await fetch("/api/auth/x/start", { method: "POST" });
       const payload = await readJsonResponse<{
         authUrl?: string;
         fallbackHandle?: string;

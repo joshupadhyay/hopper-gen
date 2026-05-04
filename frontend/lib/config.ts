@@ -19,6 +19,9 @@ export const appConfig = {
   modalSecret: process.env.MODAL_SECRET,
   sampleImageBaseUrl: process.env.SAMPLE_IMAGE_BASE_URL,
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  xClientId: process.env.X_CLIENT_ID ?? process.env.TWITTER_CLIENT_ID,
+  xClientSecret: process.env.X_CLIENT_SECRET ?? process.env.TWITTER_CLIENT_SECRET,
+  xAuthScope: process.env.X_AUTH_SCOPE ?? "users.read tweet.read",
   generationDefaults: {
     adapterName: process.env.HOPPER_ADAPTER_NAME ?? "v1",
     guidanceScale: getNumberEnv("HOPPER_GUIDANCE_SCALE", 7.5),
