@@ -38,9 +38,10 @@ GALLERY_DIR = "/gallery"
 
 @app.cls(
     image=image,
-    gpu="A10G",
-    scaledown_window=5 * 60,
-    timeout=15 * 60,
+    gpu="H100",
+    scaledown_window=60,
+    timeout=10,
+    startup_timeout=5 * 60,
     volumes={
         DATA_DIR: modal.Volume.from_name("hopper-training-data", create_if_missing=True),
         HF_CACHE_DIR: model_cache,
@@ -93,7 +94,7 @@ class HopperWebGenerator:
         self.snapshot_adapter_name = SNAPSHOT_ADAPTER_NAME
 
         print(
-            f"Running warm-up inference before snapshot "
+            f"Running H100 warm-up inference before snapshot "
             f"({WARMUP_STEPS} steps at {WARMUP_SIZE}x{WARMUP_SIZE})..."
         )
         warmup_started_at = time.perf_counter()
@@ -106,7 +107,7 @@ class HopperWebGenerator:
             num_inference_steps=WARMUP_STEPS,
             generator=torch.Generator("cuda").manual_seed(0),
         )
-        print(f"Warm-up complete in {time.perf_counter() - warmup_started_at:.2f}s")
+        print(f"H100 warm-up complete in {time.perf_counter() - warmup_started_at:.2f}s")
 
     @modal.method()
     def generate_and_store(
@@ -144,7 +145,7 @@ class HopperWebGenerator:
         ).images[0]
         inference_elapsed = time.perf_counter() - inference_started_at
         iter_per_second = num_steps / inference_elapsed if inference_elapsed > 0 else 0.0
-        print(f"  Generated image in {inference_elapsed:.2f}s ({iter_per_second:.2f} it/s)")
+        print(f"  H100 generated image in {inference_elapsed:.2f}s ({iter_per_second:.2f} it/s)")
 
         with io.BytesIO() as buffer:
             result.save(buffer, format="PNG", quality=95)
@@ -152,7 +153,7 @@ class HopperWebGenerator:
 
         gallery_volume.commit()
         print(
-            "Request summary: "
+            "H100 request summary: "
             f"total={time.perf_counter() - request_started_at:.2f}s, "
             f"lora=snapshotted({self.snapshot_adapter_name}), "
             f"compile={'on' if ENABLE_REGIONAL_COMPILE else 'off'}"
