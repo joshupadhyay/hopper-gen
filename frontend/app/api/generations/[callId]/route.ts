@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 
+import { completeGeneration } from "@/lib/db";
 import { fetchModalStatus, modalFileUrl } from "@/lib/modal";
 
 type Props = {
   params: Promise<{ callId: string }>;
 };
 
-export async function GET(_request: Request, { params }: Props) {
+export async function GET(request: Request, { params }: Props) {
   try {
     const { callId } = await params;
+    const generationId = new URL(request.url).searchParams.get("generationId");
     const status = await fetchModalStatus(callId);
 
     if (status.status === "complete") {
@@ -23,13 +25,27 @@ export async function GET(_request: Request, { params }: Props) {
         .split("/")
         .map((segment) => encodeURIComponent(segment))
         .join("/")}`;
+      const width = status.result.width ?? 1024;
+      const height = status.result.height ?? 1024;
+      const contentType =
+        status.result.contentType ?? status.result.content_type ?? "image/png";
+      const generation = generationId
+        ? await completeGeneration({
+            generationId,
+            modalPath,
+            contentType,
+            width,
+            height,
+          })
+        : null;
 
       return NextResponse.json({
         status: "complete",
+        generationId: generation?.id ?? generationId ?? undefined,
         imageUrl: localImageUrl,
         remoteImageUrl: modalFileUrl(modalPath),
-        width: status.result.width,
-        height: status.result.height,
+        width,
+        height,
       });
     }
 

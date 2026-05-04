@@ -15,15 +15,6 @@ type FrameTone = {
   name: string;
 };
 
-type DraftSubmission = {
-  artworkId: string;
-  frameId: string;
-  title: string;
-  author: string;
-  date: string;
-  prompt: string | null;
-};
-
 type CanvasChunk = {
   x: number;
   y: number;
@@ -40,6 +31,7 @@ type CanvasArtworkPlacement = {
 type GenerateResponse = {
   callId: string;
   runName: string;
+  generationId: string;
   error?: string;
 };
 
@@ -49,6 +41,7 @@ type GenerationStatusResponse =
     }
   | {
       status: "complete";
+      generationId?: string;
       imageUrl: string;
       width?: number;
       height?: number;
@@ -67,7 +60,8 @@ const FRAME_TONES: FrameTone[] = [
 ];
 
 const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
-const SUBMISSIONS_STORAGE_KEY = "hopper-gallery-submissions";
+const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
+const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
 const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 const HEADER_HIDE_DELAY_MS = 4800;
@@ -109,27 +103,12 @@ function titleFromPrompt(prompt: string) {
     .join(" ");
 }
 
-function formatToday() {
-  return new Intl.DateTimeFormat("en", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date());
-}
-
 function formatArtworkDate(date: Date | string) {
   return new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
     year: "numeric",
   }).format(new Date(date));
-}
-
-function framePosition(index: number, activeIndex: number) {
-  const raw = index - activeIndex;
-  if (raw > FRAME_TONES.length / 2) return raw - FRAME_TONES.length;
-  if (raw < -FRAME_TONES.length / 2) return raw + FRAME_TONES.length;
-  return raw;
 }
 
 function framePreviewClassName(frameId: string) {
@@ -152,23 +131,34 @@ function frameIndexForId(frameId: string) {
   return index >= 0 ? index : 0;
 }
 
-function readStoredSubmissions() {
-  if (typeof window === "undefined") return {};
-
-  try {
-    const stored = window.localStorage.getItem(SUBMISSIONS_STORAGE_KEY);
-    return stored ? (JSON.parse(stored) as Record<string, DraftSubmission>) : {};
-  } catch {
-    return {};
-  }
-}
-
 function createLayoutSeed() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
   }
 
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function readOwnerToken() {
+  if (typeof window === "undefined") return "";
+
+  const storedToken = window.localStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+  if (storedToken) return storedToken;
+
+  const nextToken = createLayoutSeed();
+  window.localStorage.setItem(OWNER_TOKEN_STORAGE_KEY, nextToken);
+  return nextToken;
+}
+
+function countSentences(value: string) {
+  const matches = value.trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g);
+  return matches?.filter((sentence) => sentence.trim().length > 0).length ?? 0;
+}
+
+function absoluteUrl(pathOrUrl: string) {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  if (typeof window === "undefined") return pathOrUrl;
+  return new URL(pathOrUrl, window.location.origin).toString();
 }
 
 function readLayoutSeed() {
@@ -302,17 +292,20 @@ export function HomepageClient({ artworks }: Props) {
   const [frameIndex, setFrameIndex] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [author, setAuthor] = useState("");
-  const [savedSubmission, setSavedSubmission] = useState<DraftSubmission | null>(null);
   const [showFrameHint, setShowFrameHint] = useState(false);
   const [isTwitterConnectPending, setIsTwitterConnectPending] = useState(false);
-  const [submittedArtworks, setSubmittedArtworks] = useState<Record<string, DraftSubmission>>({});
+  const [ownerToken, setOwnerToken] = useState("");
   const [generatedArtworks, setGeneratedArtworks] = useState<OutputGalleryImage[]>([]);
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [generationPrompt, setGenerationPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
 
   const allArtworks = useMemo(
     () => [...generatedArtworks, ...artworks],
@@ -329,7 +322,7 @@ export function HomepageClient({ artworks }: Props) {
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
-  const publishedDate = useMemo(formatToday, []);
+  const isDraftSelected = Boolean(selectedArtwork?.isDraft && selectedArtwork.generationId);
 
   function updateVisibleChunks() {
     const viewport = viewportRef.current;
@@ -355,7 +348,7 @@ export function HomepageClient({ artworks }: Props) {
   }, []);
 
   useEffect(() => {
-    setSubmittedArtworks(readStoredSubmissions());
+    setOwnerToken(readOwnerToken());
   }, []);
 
   useEffect(() => {
@@ -401,17 +394,17 @@ export function HomepageClient({ artworks }: Props) {
 
       if (isTyping) return;
 
-      if (event.key === "ArrowRight") {
+      if (event.key === "ArrowRight" && isDraftSelected) {
         event.preventDefault();
         setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length));
       }
 
-      if (event.key === "ArrowLeft") {
+      if (event.key === "ArrowLeft" && isDraftSelected) {
         event.preventDefault();
         setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length));
       }
 
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && isDraftSelected) {
         event.preventDefault();
         setIsComposing(true);
       }
@@ -426,10 +419,10 @@ export function HomepageClient({ artworks }: Props) {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedArtwork]);
+  }, [isDraftSelected, selectedArtwork]);
 
   useEffect(() => {
-    if (!selectedArtwork || isComposing) {
+    if (!selectedArtwork || !isDraftSelected || isComposing) {
       setShowFrameHint(false);
       return;
     }
@@ -438,16 +431,20 @@ export function HomepageClient({ artworks }: Props) {
     const timer = window.setTimeout(() => setShowFrameHint(false), 4000);
 
     return () => window.clearTimeout(timer);
-  }, [selectedArtwork, isComposing]);
+  }, [isDraftSelected, selectedArtwork, isComposing]);
 
   function focusArtwork(placement: CanvasArtworkPlacement, node: HTMLElement) {
     const viewport = viewportRef.current;
-    const submittedArtwork = submittedArtworks[placement.artwork.id];
+    const artwork = placement.artwork;
     setSelectedId(placement.artwork.id);
     setSelectedTileKey(placement.key);
-    setFrameIndex(submittedArtwork ? frameIndexForId(submittedArtwork.frameId) : 0);
+    setFrameIndex(frameIndexForId(artwork.frameId));
     setIsComposing(false);
-    setSavedSubmission(null);
+    setTitle(artwork.title);
+    setDescription(artwork.description);
+    setAuthor(artwork.attribution === "hopper style" ? "" : artwork.attribution);
+    setFinalizeError(null);
+    setShareStatus(null);
 
     if (!viewport) return;
 
@@ -476,7 +473,10 @@ export function HomepageClient({ artworks }: Props) {
     try {
       const spawnResponse = await fetch("/api/generate", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [OWNER_TOKEN_HEADER]: ownerToken || readOwnerToken(),
+        },
         body: JSON.stringify({ prompt, runName }),
       });
       const spawnPayload = (await spawnResponse.json()) as GenerateResponse;
@@ -496,9 +496,12 @@ export function HomepageClient({ artworks }: Props) {
         if (attempt === 24) {
           setGenerationStatus("Warming the GPU. Almost there.");
         }
-        const statusResponse = await fetch(`/api/generations/${spawnPayload.callId}`, {
-          cache: "no-store",
-        });
+        const statusResponse = await fetch(
+          `/api/generations/${spawnPayload.callId}?generationId=${encodeURIComponent(
+            spawnPayload.generationId,
+          )}`,
+          { cache: "no-store" },
+        );
         const statusPayload = (await statusResponse.json()) as GenerationStatusResponse;
 
         if (statusPayload.status === "pending") {
@@ -511,21 +514,31 @@ export function HomepageClient({ artworks }: Props) {
 
         setGenerationStatus("Image ready.");
         const generatedArtwork: OutputGalleryImage = {
-          id: `generated-${spawnPayload.runName}`,
+          id: `draft-${spawnPayload.generationId}`,
+          generationId: statusPayload.generationId ?? spawnPayload.generationId,
+          slug: null,
           title: titleFromPrompt(prompt),
+          description: "",
+          attribution: "",
+          frameId: "frameless",
           date: new Date().toISOString(),
           relativePath: "",
           imageUrl: statusPayload.imageUrl,
           prompt,
+          isDraft: true,
+          isLocked: false,
+          shareUrl: null,
         };
 
         setGeneratedArtworks((current) => [generatedArtwork, ...current]);
         setSelectedId(generatedArtwork.id);
         setSelectedTileKey(null);
         setFrameIndex(0);
-        setIsComposing(false);
-        setSavedSubmission(null);
-        setTitle("");
+        setIsComposing(true);
+        setTitle(generatedArtwork.title);
+        setDescription("");
+        setAuthor("");
+        setFinalizeError(null);
         setGenerationPrompt("");
         setIsPromptOpen(false);
         setGenerationStatus(null);
@@ -595,29 +608,90 @@ export function HomepageClient({ artworks }: Props) {
     }
   }
 
-  function submitDraft(event: FormEvent<HTMLFormElement>) {
+  async function submitDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!selectedArtwork?.generationId || isFinalizing) return;
+
+    const nextTitle = title.trim() || selectedArtwork.title || "Untitled";
+    const nextDescription = description.trim();
+    const nextAttribution = author.trim() || "anonymous";
+
+    if (!nextDescription) {
+      setFinalizeError("Add a short museum-card description.");
+      return;
+    }
+
+    if (countSentences(nextDescription) > 2) {
+      setFinalizeError("Keep the description to two sentences.");
+      return;
+    }
+
+    setIsFinalizing(true);
+    setFinalizeError(null);
+
+    try {
+      const response = await fetch("/api/artworks/finalize", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          [OWNER_TOKEN_HEADER]: ownerToken || readOwnerToken(),
+        },
+        body: JSON.stringify({
+          generationId: selectedArtwork.generationId,
+          title: nextTitle,
+          description: nextDescription,
+          attribution: nextAttribution,
+          frameId: activeFrame.id,
+        }),
+      });
+      const payload = (await response.json()) as {
+        artwork?: OutputGalleryImage;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.artwork) {
+        throw new Error(payload.error ?? "Unable to finalize artwork.");
+      }
+
+      const lockedArtwork: OutputGalleryImage = {
+        ...payload.artwork,
+        relativePath: "",
+        isDraft: false,
+        isLocked: true,
+        shareUrl: payload.artwork.shareUrl ?? `/artwork/${payload.artwork.slug}`,
+      };
+
+      setGeneratedArtworks((current) =>
+        current.map((artwork) =>
+          artwork.id === selectedArtwork.id ? lockedArtwork : artwork,
+        ),
+      );
+      setSelectedId(lockedArtwork.id);
+      setSelectedTileKey(null);
+      setFrameIndex(frameIndexForId(lockedArtwork.frameId));
+      setIsComposing(false);
+      setShareStatus("Artwork locked on the canvas.");
+    } catch (error) {
+      setFinalizeError(error instanceof Error ? error.message : "Unable to finalize artwork.");
+    } finally {
+      setIsFinalizing(false);
+    }
+  }
+
+  async function shareArtwork() {
     if (!selectedArtwork) return;
 
-    // Local storage is a temporary stand-in for the eventual Modal volume + Postgres write.
-    const submission: DraftSubmission = {
-      artworkId: selectedArtwork.id,
-      frameId: activeFrame.id,
-      title: title.trim() || "Untitled",
-      author: author.trim() || "anonymous",
-      date: publishedDate,
-      prompt: selectedArtwork.prompt,
-    };
+    const shareTarget =
+      selectedArtwork.shareUrl ??
+      (selectedArtwork.slug ? `/artwork/${selectedArtwork.slug}` : selectedArtwork.imageUrl);
+    const link = absoluteUrl(shareTarget);
 
-    setSubmittedArtworks((current) => {
-      const next = { ...current, [submission.artworkId]: submission };
-      localStorage.setItem(SUBMISSIONS_STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-    setSavedSubmission(submission);
-    setIsComposing(false);
-    setSelectedId(null);
-    setSelectedTileKey(null);
+    try {
+      await navigator.clipboard.writeText(link);
+      setShareStatus("Link copied.");
+    } catch {
+      setShareStatus(link);
+    }
   }
 
   return (
@@ -653,9 +727,7 @@ export function HomepageClient({ artworks }: Props) {
           {canvasPlacements.map((placement) => {
             const artwork = placement.artwork;
             const isSelected = placement.key === selectedTileKey;
-            const submittedArtwork = submittedArtworks[artwork.id];
-            const displayTitle =
-              submittedArtwork?.title || artwork.title || titleFromId(artwork.id);
+            const displayTitle = artwork.title || titleFromId(artwork.id);
 
             return (
               <button
@@ -673,16 +745,14 @@ export function HomepageClient({ artworks }: Props) {
                 <span
                   className={cn(
                     "canvas-frame",
-                    submittedArtwork?.frameId &&
-                      submittedArtwork.frameId !== "frameless" &&
-                      "has-applied-frame",
+                    artwork.frameId !== "frameless" && "has-applied-frame",
                   )}
                 >
                   <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
-                  {submittedArtwork ? (
+                  {artwork.frameId !== "frameless" ? (
                     <span
-                      key={submittedArtwork.frameId}
-                      className={framePreviewClassName(submittedArtwork.frameId)}
+                      key={artwork.frameId}
+                      className={framePreviewClassName(artwork.frameId)}
                     />
                   ) : null}
                 </span>
@@ -697,116 +767,197 @@ export function HomepageClient({ artworks }: Props) {
       </div>
 
       {selectedArtwork ? (
-        <aside className={`focus-workflow ${isComposing ? "is-composing" : ""}`}>
-          <div className="focus-stage">
-            <div className="frame-carousel" aria-label="Frame selector">
-              <button
-                type="button"
-                className="frame-side frame-side-left"
-                onClick={() => setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length))}
-                aria-label={`${previousFrame.name} frame`}
-              >
-                <span className={framePreviewClassName(previousFrame.id)} />
-              </button>
+        <aside
+          className={cn(
+            "focus-workflow",
+            isDraftSelected && isComposing && "is-composing",
+            !isDraftSelected && "is-viewing",
+          )}
+        >
+          <div className="focus-viewer">
+            <div className="focus-stage">
+              {isDraftSelected ? (
+                <div className="frame-carousel" aria-label="Frame selector">
+                  <button
+                    type="button"
+                    className="frame-side frame-side-left"
+                    onClick={() =>
+                      setFrameIndex((current) => modulo(current - 1, FRAME_TONES.length))
+                    }
+                    aria-label={`${previousFrame.name} frame`}
+                  >
+                    <span className={framePreviewClassName(previousFrame.id)} />
+                  </button>
 
-              <button
-                type="button"
-                className="frame-choice is-active"
-                onClick={() => setIsComposing(true)}
-                aria-label={`${activeFrame.name} frame`}
-              >
+                  <button
+                    type="button"
+                    className="frame-choice is-active"
+                    onClick={() => setIsComposing(true)}
+                    aria-label={`${activeFrame.name} frame`}
+                  >
+                    <span
+                      className={cn(
+                        "fixed-artwork-preview",
+                        activeFrame.id !== "frameless" && "has-active-frame",
+                      )}
+                    >
+                      <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                      <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="frame-side frame-side-right"
+                    onClick={() =>
+                      setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length))
+                    }
+                    aria-label={`${nextFrame.name} frame`}
+                  >
+                    <span className={framePreviewClassName(nextFrame.id)} />
+                  </button>
+                </div>
+              ) : (
                 <span
                   className={cn(
-                    "fixed-artwork-preview",
-                    activeFrame.id !== "frameless" && "has-active-frame",
+                    "fixed-artwork-preview locked-artwork-preview",
+                    selectedArtwork.frameId !== "frameless" && "has-active-frame",
                   )}
                 >
                   <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
-                  <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
+                  <span
+                    key={selectedArtwork.frameId}
+                    className={framePreviewClassName(selectedArtwork.frameId)}
+                  />
                 </span>
-              </button>
-
-              <button
-                type="button"
-                className="frame-side frame-side-right"
-                onClick={() => setFrameIndex((current) => modulo(current + 1, FRAME_TONES.length))}
-                aria-label={`${nextFrame.name} frame`}
-              >
-                <span className={framePreviewClassName(nextFrame.id)} />
-              </button>
-            </div>
-            <div className="frame-instruction">
-              <p className={showFrameHint ? "" : "is-hidden"}>
-                Use the arrow keys to select a frame.
-              </p>
-              <strong>{activeFrame.name}</strong>
-            </div>
-          </div>
-
-          <form className="museum-card" onSubmit={submitDraft}>
-            <div className="museum-card-head">
-              <span>Submission card</span>
-              <button type="button" onClick={() => setIsComposing(false)}>
-                Back
-              </button>
+              )}
+              {isDraftSelected ? (
+                <div className="frame-instruction">
+                  <p className={showFrameHint ? "" : "is-hidden"}>
+                    Use the arrow keys to select a frame.
+                  </p>
+                  <strong>{activeFrame.name}</strong>
+                </div>
+              ) : null}
             </div>
 
-            <label>
-              <span>Title</span>
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder={selectedArtwork.title}
-                maxLength={90}
-              />
-            </label>
+            {isDraftSelected ? (
+              <form className="museum-card" onSubmit={submitDraft}>
+                <div className="museum-card-head">
+                  <span>Finalize card</span>
+                  <button type="button" onClick={() => setIsComposing(false)}>
+                    Back
+                  </button>
+                </div>
 
-            <label>
-              <span>By</span>
-              <div className="author-row">
-                <input
-                  value={author}
-                  onChange={(event) => setAuthor(event.target.value)}
-                  placeholder="anonymous"
-                  maxLength={40}
-                />
-                <button
-                  type="button"
-                  className="x-connect-button"
-                  onClick={connectTwitter}
-                  disabled={isTwitterConnectPending}
-                  aria-label="Connect X account"
-                  title="Connect X account"
-                >
-                  {isTwitterConnectPending ? (
-                    <span aria-hidden="true">...</span>
-                  ) : (
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d="M13.8 10.5 21.1 2h-1.7l-6.3 7.4L8 2H2.2l7.7 11.1L2.2 22h1.7l6.7-7.8 5.4 7.8h5.8l-8-11.5Zm-2.4 2.8-.8-1.1L4.4 3.3h2.8l5 7.2.8 1.1 6.5 9.2h-2.8l-5.3-7.5Z"
-                        fill="currentColor"
-                      />
-                    </svg>
-                  )}
+                <label>
+                  <span>Title</span>
+                  <input
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    placeholder={selectedArtwork.title}
+                    maxLength={90}
+                  />
+                </label>
+
+                <label>
+                  <span>Description</span>
+                  <textarea
+                    value={description}
+                    onChange={(event) => {
+                      setDescription(event.target.value);
+                      setFinalizeError(null);
+                    }}
+                    placeholder="Write a two-sentence museum card."
+                    maxLength={260}
+                    rows={4}
+                  />
+                </label>
+
+                <label>
+                  <span>By</span>
+                  <div className="author-row">
+                    <input
+                      value={author}
+                      onChange={(event) => setAuthor(event.target.value)}
+                      placeholder="anonymous"
+                      maxLength={40}
+                    />
+                    <button
+                      type="button"
+                      className="x-connect-button"
+                      onClick={connectTwitter}
+                      disabled={isTwitterConnectPending}
+                      aria-label="Connect X account"
+                      title="Connect X account"
+                    >
+                      {isTwitterConnectPending ? (
+                        <span aria-hidden="true">...</span>
+                      ) : (
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            d="M13.8 10.5 21.1 2h-1.7l-6.3 7.4L8 2H2.2l7.7 11.1L2.2 22h1.7l6.7-7.8 5.4 7.8h5.8l-8-11.5Zm-2.4 2.8-.8-1.1L4.4 3.3h2.8l5 7.2.8 1.1 6.5 9.2h-2.8l-5.3-7.5Z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <div className="museum-card-foot">
+                  <span className="metadata-note">
+                    This locks the image on the canvas.
+                  </span>
+                  <button type="submit" disabled={isFinalizing}>
+                    {isFinalizing ? "Locking" : "Finalize"}
+                  </button>
+                </div>
+
+                {finalizeError ? <p className="saved-note error-note">{finalizeError}</p> : null}
+              </form>
+            ) : (
+              <section className="museum-card viewing-card" aria-label="Artwork details">
+                <div className="museum-card-head">
+                  <span>Museum card</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(null);
+                      setSelectedTileKey(null);
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="viewing-title-block">
+                  <h2>{selectedArtwork.title}</h2>
+                  <p>{selectedArtwork.description}</p>
+                </div>
+
+                <dl className="viewing-metadata">
+                  <div>
+                    <dt>Date</dt>
+                    <dd>{formatArtworkDate(selectedArtwork.date)}</dd>
+                  </div>
+                  <div>
+                    <dt>Creator</dt>
+                    <dd>{selectedArtwork.attribution || "anonymous"}</dd>
+                  </div>
+                  <div>
+                    <dt>Frame</dt>
+                    <dd>{FRAME_TONES[frameIndexForId(selectedArtwork.frameId)].name}</dd>
+                  </div>
+                </dl>
+
+                <button type="button" className="share-button" onClick={shareArtwork}>
+                  Share
                 </button>
-              </div>
-            </label>
-
-            <div className="museum-card-foot">
-              <span className="metadata-note">
-                {selectedArtwork.prompt
-                  ? "Prompt metadata included with image."
-                  : "Prompt metadata pending."}
-              </span>
-              <button type="submit">Submit</button>
-            </div>
-
-            {savedSubmission ? (
-              <p className="saved-note">
-                Saved locally as {savedSubmission.title} by {savedSubmission.author}.
-              </p>
-            ) : null}
-          </form>
+                {shareStatus ? <p className="saved-note">{shareStatus}</p> : null}
+              </section>
+            )}
+          </div>
         </aside>
       ) : null}
 

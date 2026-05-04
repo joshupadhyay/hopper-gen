@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `${artwork.title} | Hopper Studio`,
-    description: `Published by ${artwork.attribution}.`,
+    description: artwork.description || `Published by ${artwork.attribution}.`,
     openGraph: {
       images: [imageUrl],
     },
@@ -64,6 +64,11 @@ export default async function ArtworkPage({ params }: Props) {
         <p className="lede">
           A public permalink for a Hopper-style image with a framed detail view.
         </p>
+
+        <div className="prompt-summary">
+          <strong>Description</strong>
+          <p>{artwork.description}</p>
+        </div>
 
         <div className="prompt-summary">
           <strong>Attribution</strong>

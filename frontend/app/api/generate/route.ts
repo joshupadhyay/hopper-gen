@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { appConfig } from "@/lib/config";
+import { createGeneration } from "@/lib/db";
 import { spawnViaModal } from "@/lib/modal";
+import { ownerHashFromRequest } from "@/lib/ownership";
 import { isBlankPrompt, prefixPrompt } from "@/lib/prefix";
 
 const requestSchema = z.object({
@@ -22,6 +24,8 @@ export async function POST(request: Request) {
     }
 
     const fullPrompt = prefixPrompt(payload.prompt);
+    const modalPath = `generated/${payload.runName}.png`;
+    const ownerTokenHash = ownerHashFromRequest(request);
     const spawn = await spawnViaModal({
       prompt: fullPrompt,
       runName: payload.runName,
@@ -31,8 +35,23 @@ export async function POST(request: Request) {
       width: appConfig.generationDefaults.width,
       height: appConfig.generationDefaults.height,
     });
+    const generation = await createGeneration({
+      clientRunId: payload.runName,
+      userPrompt: payload.prompt.trim(),
+      fullPrompt,
+      modalPath,
+      contentType: "image/png",
+      width: appConfig.generationDefaults.width,
+      height: appConfig.generationDefaults.height,
+      creatorTokenHash: ownerTokenHash,
+      status: "pending",
+    });
 
-    return NextResponse.json({ callId: spawn.callId, runName: spawn.runName });
+    return NextResponse.json({
+      callId: spawn.callId,
+      runName: spawn.runName,
+      generationId: generation.id,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Generation failed unexpectedly.";
