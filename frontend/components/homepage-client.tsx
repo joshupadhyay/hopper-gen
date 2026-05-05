@@ -231,7 +231,7 @@ function ArtworkAttribution({ value }: { value: string | null | undefined }) {
   }
 
   return (
-    <a href={profileUrl} target="_blank" rel="noreferrer">
+    <a className="museum-artist-link" href={profileUrl} target="_blank" rel="noreferrer">
       {attribution}
     </a>
   );
@@ -1005,9 +1005,16 @@ export function HomepageClient({
               )}
               {isDraftSelected ? (
                 <div className="frame-instruction">
-                  <p className={showFrameHint ? "" : "is-hidden"}>
-                    Use the arrow keys to select a frame.
-                  </p>
+                  <div className="frame-instruction-copy">
+                    <p className={showFrameHint ? "" : "is-hidden"}>
+                      Use the arrow keys to select a frame.
+                    </p>
+                    {isNewlyCreatedDraft ? (
+                      <p className="frame-instruction-note">
+                        New image created — try the frame options before publishing.
+                      </p>
+                    ) : null}
+                  </div>
                   <strong>{activeFrame.name}</strong>
                 </div>
               ) : null}
@@ -1093,8 +1100,10 @@ export function HomepageClient({
                     type="button"
                     className="museum-card-close"
                     onClick={clearSelectedArtwork}
+                    aria-label="Close artwork details"
+                    title="Close"
                   >
-                    Close
+                    X
                   </button>
                 </div>
 

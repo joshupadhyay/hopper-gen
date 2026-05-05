@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hopper Studio favicon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6efe2"/>
+      <stop offset="100%" stop-color="#d9c7a3"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="url(#bg)"/>
+  <rect x="16" y="16" width="32" height="32" rx="3" fill="#fffdf7" stroke="#5e4b35" stroke-width="3"/>
+  <rect x="21" y="21" width="22" height="22" fill="#b99767" opacity="0.7"/>
+</svg>
