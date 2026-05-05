@@ -426,6 +426,7 @@ export function HomepageClient({
       selectedArtwork.isDraft &&
       selectedArtwork.generationId,
   );
+  const isNewlyCreatedDraft = isDraftSelected && selectedArtwork?.isDraft === true;
 
   function updateVisibleChunks() {
     const viewport = viewportRef.current;
