@@ -115,8 +115,14 @@ img {
   transform: translateY(-110%);
 }
 
+.site-brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.55rem, 1.4vw, 0.9rem);
+  flex-wrap: wrap;
+}
+
 .site-brand {
-  display: inline-block;
   margin: 0;
   font-family: var(--font-display), serif;
   font-size: clamp(1.35rem, 2.2vw, 1.9rem);
@@ -124,7 +130,15 @@ img {
   line-height: 0.95;
 }
 
-.site-header span {
+.site-image-count {
+  color: rgba(23, 21, 19, 0.54);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.site-kicker {
   display: block;
   margin-top: 0.42rem;
   color: rgba(23, 21, 19, 0.62);

@@ -425,6 +425,7 @@ export function HomepageClient({
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
+  const generatedImageCount = allArtworks.length;
   const isDraftSelected = Boolean(
     selectedArtwork &&
       !selectedArtwork.published &&
@@ -880,10 +881,15 @@ export function HomepageClient({
         aria-label="Site header"
       >
         <div>
-          <Link href="/" className="site-brand">
-            The Impressionist Museum
-          </Link>
-          <span>Generated archive</span>
+          <div className="site-brand-row">
+            <Link href="/" className="site-brand">
+              The Impressionist Museum
+            </Link>
+            <span className="site-image-count">
+              {generatedImageCount} {generatedImageCount === 1 ? "image" : "images"} generated
+            </span>
+          </div>
+          <span className="site-kicker">Generated archive</span>
         </div>
         <nav className="site-nav" aria-label="Primary navigation">
           <a href={PERSONAL_SITE_URL} target="_blank" rel="noreferrer">
