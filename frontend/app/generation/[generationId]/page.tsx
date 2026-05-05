@@ -97,7 +97,6 @@ export default async function GenerationPage({ params }: Props) {
       artworks={[...databaseArtworks, ...localArtworks]}
       initialGeneratedArtworks={[draftArtwork]}
       initialSelectedId={draftArtwork.id}
-      initialCompose
     />
   );
 }

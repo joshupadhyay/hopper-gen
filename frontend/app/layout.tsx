@@ -18,6 +18,9 @@ const sans = IBM_Plex_Sans({
 export const metadata: Metadata = {
   title: "Hopper Studio",
   description: "Generate and publish Hopper-inspired scenes.",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({

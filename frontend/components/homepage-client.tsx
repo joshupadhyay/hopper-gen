@@ -231,9 +231,14 @@ function ArtworkAttribution({ value }: { value: string | null | undefined }) {
   }
 
   return (
-    <a href={profileUrl} target="_blank" rel="noreferrer">
-      {attribution}
-    </a>
+    <span className="museum-artist-line">
+      <a className="museum-artist-link" href={profileUrl} target="_blank" rel="noreferrer">
+        {attribution}
+      </a>
+      <span className="x-signed-mark" aria-label="Signed with X" title="Signed with X">
+        ✓
+      </span>
+    </span>
   );
 }
 
@@ -426,6 +431,8 @@ export function HomepageClient({
       selectedArtwork.isDraft &&
       selectedArtwork.generationId,
   );
+  const isNewlyCreatedDraft = isDraftSelected && selectedArtwork?.isDraft === true;
+  const isAuthorSignedWithX = Boolean(xProfileUrl(author));
 
   function updateVisibleChunks() {
     const viewport = viewportRef.current;
@@ -685,7 +692,7 @@ export function HomepageClient({
         setSelectedId(generatedArtwork.id);
         setSelectedTileKey(null);
         setFrameIndex(0);
-        setIsComposing(true);
+        setIsComposing(false);
         setTitle(generatedArtwork.title);
         setDescription("");
         setAuthor("");
@@ -1005,9 +1012,16 @@ export function HomepageClient({
               )}
               {isDraftSelected ? (
                 <div className="frame-instruction">
-                  <p className={showFrameHint ? "" : "is-hidden"}>
-                    Use the arrow keys to select a frame.
-                  </p>
+                  <div className="frame-instruction-copy">
+                    <p className={showFrameHint ? "" : "is-hidden"}>
+                      Use the arrow keys to select a frame.
+                    </p>
+                    {isNewlyCreatedDraft ? (
+                      <p className="frame-instruction-note">
+                        Choose a frame first, then click the artwork to add details.
+                      </p>
+                    ) : null}
+                  </div>
                   <strong>{activeFrame.name}</strong>
                 </div>
               ) : null}
@@ -1040,9 +1054,8 @@ export function HomepageClient({
                       setDescription(event.target.value);
                       setFinalizeError(null);
                     }}
-                    placeholder="Add a short note"
                     maxLength={320}
-                    rows={4}
+                    rows={2}
                   />
                 </label>
 
@@ -1060,8 +1073,10 @@ export function HomepageClient({
                       className="x-connect-button"
                       onClick={connectTwitter}
                       disabled={isTwitterConnectPending}
-                      aria-label="Connect X account"
-                      title="Connect X account"
+                      aria-label={
+                        isAuthorSignedWithX ? "Sign your work with X" : "Connect X account"
+                      }
+                      title={isAuthorSignedWithX ? "Sign your work with X" : "Connect X account"}
                     >
                       {isTwitterConnectPending ? (
                         <span aria-hidden="true">...</span>
@@ -1093,8 +1108,10 @@ export function HomepageClient({
                     type="button"
                     className="museum-card-close"
                     onClick={clearSelectedArtwork}
+                    aria-label="Close artwork details"
+                    title="Close"
                   >
-                    Close
+                    X
                   </button>
                 </div>
 

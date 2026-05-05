@@ -457,9 +457,15 @@ img {
   display: grid;
   justify-items: center;
   width: min(100%, 420px);
+  gap: 0.35rem;
+  padding: 0 0.75rem;
   transform: translateX(-50%);
   color: rgba(23, 21, 19, 0.7);
   text-align: center;
+}
+
+.frame-instruction-copy {
+  min-height: 3.2rem;
 }
 
 .frame-instruction p {
@@ -474,6 +480,13 @@ img {
 .frame-instruction p.is-hidden {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+
+.frame-instruction-note {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
 }
 
 .frame-instruction strong {
@@ -588,6 +601,12 @@ img {
   line-height: 1.2;
 }
 
+.museum-artist-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .museum-artist a,
 .plaque a,
 .prompt-summary a {
@@ -649,8 +668,46 @@ img {
 .museum-card-close {
   border: 0 !important;
   background: transparent !important;
-  color: rgba(23, 21, 19, 0.55) !important;
+  color: rgba(23, 21, 19, 0.68) !important;
+  font-size: 1.08rem !important;
+  line-height: 1 !important;
   padding: 0 !important;
+}
+
+.museum-card-close:hover,
+.museum-card-close:focus-visible {
+  color: rgba(23, 21, 19, 0.86) !important;
+}
+
+.museum-artist-link {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: rgba(23, 21, 19, 0.22);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.12em;
+  transition:
+    color 160ms ease,
+    text-decoration-color 160ms ease;
+}
+
+.museum-artist:hover .museum-artist-link,
+.museum-artist-link:hover,
+.museum-artist-link:focus-visible {
+  color: #146ef5;
+  text-decoration-color: #146ef5;
+}
+
+.x-signed-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: #171513;
+  color: #fffdf7;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .museum-card label {
@@ -688,6 +745,7 @@ img {
 }
 
 .museum-card textarea {
+  min-height: 5.1rem;
   resize: none;
 }
 
