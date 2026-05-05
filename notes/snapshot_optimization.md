@@ -187,6 +187,35 @@ The finalized default inference path is:
 - Modal GPU memory snapshots enabled
 - `compile_repeated_blocks` disabled by default
 
+## Current Modal weight/startup status
+
+The deployed H100 web path follows Modal's main model-weight guidance, but there is still room to
+make the cache and startup behavior more explicit.
+
+Already in place:
+
+- `hopper-model-cache` is mounted at the Hugging Face cache path, so the base SDXL and VAE downloads
+  are reused after cache warmup.
+- `hopper-training-data` is mounted for the LoRA adapter.
+- `HopperWebGenerator.init()` loads SDXL, the fp16-safe VAE, and the selected LoRA inside
+  `@modal.enter(snap=True)`.
+- memory snapshots and GPU snapshots are enabled.
+- a short warm-up inference runs before snapshot capture.
+- request-time work is mostly the H100 diffusion pass, PNG write, and `hopper-gallery` volume commit.
+- the website calls the Modal web endpoint asynchronously, receives a `callId`, and polls status
+  rather than blocking the browser request for the whole GPU run.
+
+Not yet in place:
+
+- explicitly pre-populating the model cache volume with `snapshot_download(..., revision=...)`;
+- pinning Hugging Face revisions to avoid surprise upstream weight changes;
+- setting transfer-oriented Hugging Face envs such as `HF_XET_HIGH_PERFORMANCE=1`;
+- using a small cache-population function/image that only contains download dependencies;
+- benchmarking longer `scaledown_window` values for demo/launch UX;
+- loosening the H100 method timeout so occasional slow requests do not fail too aggressively;
+- revisiting `torch.compile`, quantization, distilled SDXL, lower-step draft renders, or scheduler
+  changes only with fixed-prompt visual side-by-side scoring.
+
 Benchmark workflow:
 
 - Deploy the app
