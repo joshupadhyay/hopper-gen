@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { finalizeArtwork } from "@/lib/db";
+import { artworkImageUrls } from "@/lib/image-url";
 import { ownerHashFromRequest } from "@/lib/ownership";
 
 const allowedFrames = ["birch", "dark-wood", "gold-ornate", "metal", "frameless"];
@@ -47,7 +48,10 @@ export async function POST(request: Request) {
         attribution: artwork.attribution,
         frameId: artwork.frameId,
         date: artwork.publishedAt.toISOString(),
-        imageUrl: `/artwork/${artwork.id}/image`,
+        ...artworkImageUrls({
+          artworkId: artwork.id,
+          previewPath: artwork.previewPath,
+        }),
         prompt: artwork.userPrompt,
         published: true,
         isDraft: false,

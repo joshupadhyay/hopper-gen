@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { completeGeneration } from "@/lib/db";
+import { proxiedModalImageUrl } from "@/lib/image-url";
 import { fetchModalStatus, modalFileUrl } from "@/lib/modal";
 
 type Props = {
@@ -21,10 +22,8 @@ export async function GET(request: Request, { params }: Props) {
           { status: 500 },
         );
       }
-      const localImageUrl = `/api/generated-images/${modalPath
-        .split("/")
-        .map((segment) => encodeURIComponent(segment))
-        .join("/")}`;
+      const localImageUrl = proxiedModalImageUrl(modalPath);
+      const previewPath = status.result.previewPath ?? status.result.preview_path ?? null;
       const width = status.result.width ?? 1024;
       const height = status.result.height ?? 1024;
       const contentType =
@@ -33,6 +32,7 @@ export async function GET(request: Request, { params }: Props) {
         ? await completeGeneration({
             generationId,
             modalPath,
+            previewPath,
             contentType,
             width,
             height,
@@ -43,6 +43,7 @@ export async function GET(request: Request, { params }: Props) {
         status: "complete",
         generationId: generation?.id ?? generationId ?? undefined,
         imageUrl: localImageUrl,
+        previewUrl: proxiedModalImageUrl(previewPath),
         remoteImageUrl: modalFileUrl(modalPath),
         width,
         height,

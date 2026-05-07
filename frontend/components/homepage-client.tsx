@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
@@ -46,6 +47,7 @@ type GenerationStatusResponse =
       status: "complete";
       generationId?: string;
       imageUrl: string;
+      previewUrl?: string | null;
       width?: number;
       height?: number;
     }
@@ -682,6 +684,7 @@ export function HomepageClient({
           date: new Date().toISOString(),
           relativePath: "",
           imageUrl: statusPayload.imageUrl,
+          previewUrl: statusPayload.previewUrl ?? null,
           prompt,
           published: false,
           isDraft: true,
@@ -931,9 +934,17 @@ export function HomepageClient({
                   className={cn(
                     "canvas-frame",
                     artwork.frameId !== "frameless" && "has-applied-frame",
-                  )}
-                >
-                  <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
+                    )}
+                  >
+                  <Image
+                    src={artwork.previewUrl ?? artwork.imageUrl}
+                    alt={artwork.title}
+                    width={350}
+                    height={350}
+                    sizes="350px"
+                    quality={70}
+                    draggable={false}
+                  />
                   {artwork.frameId !== "frameless" ? (
                     <span
                       key={artwork.frameId}
@@ -986,7 +997,14 @@ export function HomepageClient({
                         activeFrame.id !== "frameless" && "has-active-frame",
                       )}
                     >
-                      <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                      <Image
+                        src={selectedArtwork.imageUrl}
+                        alt={selectedArtwork.title}
+                        width={700}
+                        height={700}
+                        sizes="(max-width: 640px) 82vw, 680px"
+                        quality={82}
+                      />
                       <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
                     </span>
                   </button>
@@ -1009,7 +1027,14 @@ export function HomepageClient({
                     selectedArtwork.frameId !== "frameless" && "has-active-frame",
                   )}
                 >
-                  <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                  <Image
+                    src={selectedArtwork.imageUrl}
+                    alt={selectedArtwork.title}
+                    width={700}
+                    height={700}
+                    sizes="(max-width: 640px) 82vw, 680px"
+                    quality={82}
+                  />
                   <span
                     key={selectedArtwork.frameId}
                     className={framePreviewClassName(selectedArtwork.frameId)}

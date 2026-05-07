@@ -25,7 +25,7 @@ export const appConfig = {
   generationDefaults: {
     adapterName: process.env.HOPPER_ADAPTER_NAME ?? "v1",
     guidanceScale: getNumberEnv("HOPPER_GUIDANCE_SCALE", 7.5),
-    numSteps: getNumberEnv("HOPPER_NUM_STEPS", 50),
+    numSteps: getNumberEnv("HOPPER_NUM_STEPS", 60),
     width: getNumberEnv("HOPPER_WIDTH", 1024),
     height: getNumberEnv("HOPPER_HEIGHT", 1024),
   },

@@ -72,6 +72,7 @@ export function getStaticSample(slug: string): ArtworkRecord | null {
     createdAt: sample.publishedAt,
     publishedAt: sample.publishedAt,
     modalPath: sample.fileName,
+    previewPath: null,
     contentType: "image/png",
     userPrompt: sample.prompt,
   };

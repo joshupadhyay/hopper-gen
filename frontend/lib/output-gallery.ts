@@ -12,6 +12,7 @@ export type OutputGalleryRecord = {
   date: string;
   relativePath: string;
   imageUrl: string;
+  previewUrl?: string | null;
   prompt: string | null;
   published: boolean;
   isDraft: boolean;
@@ -91,6 +92,7 @@ async function collectPngFiles(directory: string, root = directory): Promise<Out
           date: fileStat.mtime.toISOString(),
           relativePath,
           imageUrl: imageUrlFromPath(relativePath),
+          previewUrl: null,
           prompt: null,
           published: true,
           isDraft: false,

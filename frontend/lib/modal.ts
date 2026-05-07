@@ -29,6 +29,8 @@ export type ModalSpawnResult = {
 type ModalImageResult = {
   modal_path?: string;
   modalPath?: string;
+  preview_path?: string;
+  previewPath?: string;
   content_type?: string;
   contentType?: string;
   width?: number;

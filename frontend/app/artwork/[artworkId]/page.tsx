@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { HomepageClient } from "@/components/homepage-client";
 import { appConfig } from "@/lib/config";
 import { getArtworkById, listCanvasArtworks } from "@/lib/db";
+import { artworkImageUrls } from "@/lib/image-url";
 import { getOutputGallery, type OutputGalleryImage } from "@/lib/output-gallery";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,10 @@ function toGalleryArtwork(artwork: Awaited<ReturnType<typeof getArtworkById>>): 
     generationId: artwork.generationId,
     date: artwork.publishedAt.toISOString(),
     relativePath: "",
-    imageUrl: `/artwork/${artwork.id}/image`,
+    ...artworkImageUrls({
+      artworkId: artwork.id,
+      previewPath: artwork.previewPath,
+    }),
     prompt: artwork.userPrompt,
     published: true,
     isDraft: false,
