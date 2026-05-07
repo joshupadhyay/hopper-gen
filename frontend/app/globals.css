@@ -115,8 +115,14 @@ img {
   transform: translateY(-110%);
 }
 
+.site-brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.55rem, 1.4vw, 0.9rem);
+  flex-wrap: wrap;
+}
+
 .site-brand {
-  display: inline-block;
   margin: 0;
   font-family: var(--font-display), serif;
   font-size: clamp(1.35rem, 2.2vw, 1.9rem);
@@ -124,7 +130,15 @@ img {
   line-height: 0.95;
 }
 
-.site-header span {
+.site-image-count {
+  color: rgba(23, 21, 19, 0.54);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.site-kicker {
   display: block;
   margin-top: 0.42rem;
   color: rgba(23, 21, 19, 0.62);
@@ -414,9 +428,9 @@ img {
 }
 
 .frame-birch .framed-preview {
-  border: 22px solid #e8e0d1;
+  border: 22px solid #d9cbb4;
   box-shadow:
-    inset 0 0 0 2px rgba(112, 85, 47, 0.16),
+    inset 0 0 0 2px rgba(112, 85, 47, 0.18),
     0 34px 76px rgba(33, 28, 24, 0.18);
 }
 
@@ -453,7 +467,8 @@ img {
 .frame-instruction {
   position: absolute;
   left: 50%;
-  bottom: 0;
+  top: calc(50% + min(30vw, 300px));
+  bottom: auto;
   display: grid;
   justify-items: center;
   width: min(100%, 420px);
@@ -466,6 +481,10 @@ img {
 
 .frame-instruction-copy {
   min-height: 3.2rem;
+}
+
+.focus-workflow.is-composing .frame-instruction-copy {
+  visibility: hidden;
 }
 
 .frame-instruction p {

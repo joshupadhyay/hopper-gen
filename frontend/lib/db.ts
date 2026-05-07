@@ -35,6 +35,7 @@ async function ensureSchema() {
           user_prompt text not null,
           full_prompt text not null,
           modal_path text not null,
+          preview_path text,
           content_type text not null default 'image/png',
           width integer not null,
           height integer not null,
@@ -95,6 +96,11 @@ async function ensureSchema() {
       `;
 
       await db`
+        alter table generations
+        add column if not exists preview_path text;
+      `;
+
+      await db`
         alter table artworks
         add column if not exists description text not null default '';
       `;
@@ -115,6 +121,7 @@ type GenerationRow = {
   user_prompt: string;
   full_prompt: string;
   modal_path: string;
+  preview_path: string | null;
   content_type: string;
   width: number;
   height: number;
@@ -135,6 +142,7 @@ type ArtworkRow = {
   created_at: Date;
   published_at: Date;
   modal_path: string;
+  preview_path: string | null;
   content_type: string;
   user_prompt: string;
 };
@@ -152,6 +160,7 @@ function mapGeneration(row: GenerationRow): GenerationRecord {
     userPrompt: row.user_prompt,
     fullPrompt: row.full_prompt,
     modalPath: row.modal_path,
+    previewPath: row.preview_path,
     contentType: row.content_type,
     width: row.width,
     height: row.height,
@@ -173,6 +182,7 @@ function mapArtwork(row: ArtworkRow): ArtworkRecord {
     createdAt: row.created_at,
     publishedAt: row.published_at,
     modalPath: row.modal_path,
+    previewPath: row.preview_path,
     contentType: row.content_type,
     userPrompt: row.user_prompt,
   };
@@ -183,6 +193,7 @@ export async function createGeneration(input: {
   userPrompt: string;
   fullPrompt: string;
   modalPath: string;
+  previewPath?: string | null;
   contentType: string;
   width: number;
   height: number;
@@ -196,6 +207,7 @@ export async function createGeneration(input: {
       user_prompt,
       full_prompt,
       modal_path,
+      preview_path,
       content_type,
       width,
       height,
@@ -206,6 +218,7 @@ export async function createGeneration(input: {
       ${input.userPrompt},
       ${input.fullPrompt},
       ${input.modalPath},
+      ${input.previewPath ?? null},
       ${input.contentType},
       ${input.width},
       ${input.height},
@@ -216,6 +229,7 @@ export async function createGeneration(input: {
       user_prompt = excluded.user_prompt,
       full_prompt = excluded.full_prompt,
       modal_path = excluded.modal_path,
+      preview_path = excluded.preview_path,
       content_type = excluded.content_type,
       width = excluded.width,
       height = excluded.height,
@@ -229,6 +243,7 @@ export async function createGeneration(input: {
 export async function completeGeneration(input: {
   generationId: string;
   modalPath: string;
+  previewPath?: string | null;
   contentType: string;
   width: number;
   height: number;
@@ -238,6 +253,7 @@ export async function completeGeneration(input: {
     update generations
     set
       modal_path = ${input.modalPath},
+      preview_path = ${input.previewPath ?? null},
       content_type = ${input.contentType},
       width = ${input.width},
       height = ${input.height},
@@ -278,7 +294,7 @@ export async function finalizeArtwork(input: {
   }
 
   const [existing] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.generation_id = ${input.generationId}
@@ -335,7 +351,7 @@ export async function finalizeArtwork(input: {
   `;
 
   const [joined] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.id = ${row.id}
@@ -352,7 +368,7 @@ export async function listCanvasArtworks(limit = 60) {
 
   await ensureSchema();
   const rows = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     order by a.published_at desc
@@ -393,7 +409,7 @@ export async function getArtworkByGenerationId(generationId: string) {
 
   await ensureSchema();
   const [row] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.generation_id = ${generationId}
@@ -414,7 +430,7 @@ export async function getArtworkById(id: string) {
 
   await ensureSchema();
   const [row] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.id = ${id}
@@ -431,7 +447,7 @@ export async function getArtworkBySlug(slug: string) {
 
   await ensureSchema();
   const [row] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.slug = ${slug}

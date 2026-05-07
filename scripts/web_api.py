@@ -16,6 +16,7 @@ from class_generate import (
     DATA_DIR,
     ENABLE_FUSED_QKV,
     ENABLE_REGIONAL_COMPILE,
+    ENABLE_VAE_SLICING,
     HF_CACHE_DIR,
     MODEL_ID,
     NEGATIVE_PROMPT,
@@ -34,6 +35,21 @@ app = modal.App("hopper-web-api")
 
 gallery_volume = modal.Volume.from_name("hopper-gallery", create_if_missing=True)
 GALLERY_DIR = "/gallery"
+PREVIEW_SIZE = 512
+
+
+def derivative_path(modal_path: str, folder: str) -> str:
+    path = Path(modal_path)
+    return str(path.parent / folder / f"{path.stem}.webp")
+
+
+def save_webp_derivative(image, output_path: Path, size: int, quality: int):
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    derivative = image.copy()
+    derivative.thumbnail((size, size))
+    if derivative.mode not in ("RGB", "RGBA"):
+        derivative = derivative.convert("RGB")
+    derivative.save(output_path, format="WEBP", quality=quality, method=6)
 
 
 @app.cls(
@@ -84,6 +100,8 @@ class HopperWebGenerator:
             self.pipeline.fuse_qkv_projections(vae=False)
         self.pipeline.unet.to(memory_format=torch.channels_last)
         self.pipeline.vae.to(memory_format=torch.channels_last)
+        if ENABLE_VAE_SLICING:
+            self.pipeline.vae.enable_slicing()
 
         if ENABLE_REGIONAL_COMPILE:
             self.pipeline.unet.compile_repeated_blocks(fullgraph=True)
@@ -116,7 +134,7 @@ class HopperWebGenerator:
         run_name: str,
         adapter_name: str = "v1",
         guidance_scale: float = 7.5,
-        num_steps: int = 50,
+        num_steps: int = 60,
         width: int = 1024,
         height: int = 1024,
     ):
@@ -124,7 +142,9 @@ class HopperWebGenerator:
 
         request_started_at = time.perf_counter()
         modal_path = f"generated/{run_name}.png"
+        preview_path = derivative_path(modal_path, "previews")
         output_path = Path(GALLERY_DIR) / modal_path
+        preview_output_path = Path(GALLERY_DIR) / preview_path
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         if adapter_name != self.snapshot_adapter_name:
@@ -150,17 +170,21 @@ class HopperWebGenerator:
         with io.BytesIO() as buffer:
             result.save(buffer, format="PNG", quality=95)
             output_path.write_bytes(buffer.getvalue())
+        save_webp_derivative(result, preview_output_path, PREVIEW_SIZE, 82)
 
         gallery_volume.commit()
         print(
             "H100 request summary: "
             f"total={time.perf_counter() - request_started_at:.2f}s, "
             f"lora=snapshotted({self.snapshot_adapter_name}), "
+            f"fused_qkv={'on' if ENABLE_FUSED_QKV else 'off'}, "
+            f"vae_slicing={'on' if ENABLE_VAE_SLICING else 'off'}, "
             f"compile={'on' if ENABLE_REGIONAL_COMPILE else 'off'}"
         )
 
         return {
             "modal_path": modal_path,
+            "preview_path": preview_path,
             "content_type": "image/png",
             "width": width,
             "height": height,
@@ -181,7 +205,7 @@ def generate_app():
         runName: str
         adapterName: str = "v1"
         guidanceScale: float = 7.5
-        numSteps: int = 50
+        numSteps: int = 60
         width: int = 1024
         height: int = 1024
 
@@ -235,6 +259,7 @@ def files_app():
         if not file_path.exists():
             raise HTTPException(status_code=404, detail="Not found")
 
-        return Response(content=file_path.read_bytes(), media_type="image/png")
+        media_type = "image/webp" if file_path.suffix.lower() == ".webp" else "image/png"
+        return Response(content=file_path.read_bytes(), media_type=media_type)
 
     return web_app

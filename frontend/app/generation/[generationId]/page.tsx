@@ -7,6 +7,7 @@ import {
   getGenerationById,
   listCanvasArtworks,
 } from "@/lib/db";
+import { artworkImageUrls, proxiedModalImageUrl } from "@/lib/image-url";
 import { getOutputGallery, type OutputGalleryImage } from "@/lib/output-gallery";
 
 export const dynamic = "force-dynamic";
@@ -14,13 +15,6 @@ export const dynamic = "force-dynamic";
 type Props = {
   params: Promise<{ generationId: string }>;
 };
-
-function generatedImageUrl(modalPath: string) {
-  return `/api/generated-images/${modalPath
-    .split("/")
-    .map((segment) => encodeURIComponent(segment))
-    .join("/")}`;
-}
 
 function titleFromPrompt(prompt: string) {
   const words = prompt
@@ -67,12 +61,15 @@ export default async function GenerationPage({ params }: Props) {
     generationId: artwork.generationId,
     date: artwork.publishedAt.toISOString(),
     relativePath: "",
-    imageUrl: `/artwork/${artwork.id}/image`,
+    ...artworkImageUrls({
+      artworkId: artwork.id,
+      previewPath: artwork.previewPath,
+    }),
     prompt: artwork.userPrompt,
     published: true,
     isDraft: false,
     isLocked: true,
-    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.id}`,
+    shareUrl: `/artwork/${artwork.id}`,
   }));
   const draftArtwork: OutputGalleryImage = {
     id: `draft-${generation.id}`,
@@ -84,7 +81,8 @@ export default async function GenerationPage({ params }: Props) {
     frameId: "frameless",
     date: generation.createdAt.toISOString(),
     relativePath: "",
-    imageUrl: generatedImageUrl(generation.modalPath),
+    imageUrl: proxiedModalImageUrl(generation.modalPath) ?? "",
+    previewUrl: proxiedModalImageUrl(generation.previewPath),
     prompt: generation.userPrompt,
     published: false,
     isDraft: true,

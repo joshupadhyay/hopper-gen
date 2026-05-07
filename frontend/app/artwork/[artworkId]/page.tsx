@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { HomepageClient } from "@/components/homepage-client";
 import { appConfig } from "@/lib/config";
 import { getArtworkById, listCanvasArtworks } from "@/lib/db";
+import { artworkImageUrls } from "@/lib/image-url";
 import { getOutputGallery, type OutputGalleryImage } from "@/lib/output-gallery";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +29,28 @@ function toGalleryArtwork(artwork: Awaited<ReturnType<typeof getArtworkById>>): 
     generationId: artwork.generationId,
     date: artwork.publishedAt.toISOString(),
     relativePath: "",
-    imageUrl: `/artwork/${artwork.id}/image`,
+    ...artworkImageUrls({
+      artworkId: artwork.id,
+      previewPath: artwork.previewPath,
+    }),
     prompt: artwork.userPrompt,
     published: true,
     isDraft: false,
     isLocked: true,
-    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.id}`,
+    shareUrl: `/artwork/${artwork.id}`,
   };
+}
+
+async function siteOrigin() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    return appConfig.siteUrl.replace(/\/$/, "");
+  }
+
+  const headersList = await headers();
+  const host = headersList.get("x-forwarded-host") ?? headersList.get("host");
+  const protocol = headersList.get("x-forwarded-proto") ?? "http";
+
+  return host ? `${protocol}://${host}` : appConfig.siteUrl.replace(/\/$/, "");
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -46,12 +63,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const imageUrl = `${appConfig.siteUrl}/artwork/${artwork.id}/image`;
+  const origin = await siteOrigin();
+  const imageUrl = `${origin}/artwork/${artwork.id}/preview`;
 
   return {
     title: `${artwork.title} | Hopper Studio`,
     description: artwork.description || `Published by ${artwork.attribution}.`,
     openGraph: {
+      title: `${artwork.title} | Hopper Studio`,
+      description: artwork.description || `Published by ${artwork.attribution}.`,
+      images: [imageUrl],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${artwork.title} | Hopper Studio`,
+      description: artwork.description || `Published by ${artwork.attribution}.`,
       images: [imageUrl],
     },
   };

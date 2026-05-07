@@ -1,6 +1,7 @@
 import { HomepageClient } from "@/components/homepage-client";
 import { appConfig } from "@/lib/config";
 import { listCanvasArtworks } from "@/lib/db";
+import { artworkImageUrls } from "@/lib/image-url";
 import { getOutputGallery } from "@/lib/output-gallery";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +21,15 @@ export default async function HomePage() {
     generationId: artwork.generationId,
     date: artwork.publishedAt.toISOString(),
     relativePath: "",
-    imageUrl: `/artwork/${artwork.id}/image`,
+    ...artworkImageUrls({
+      artworkId: artwork.id,
+      previewPath: artwork.previewPath,
+    }),
     prompt: artwork.userPrompt,
     published: true,
     isDraft: false,
     isLocked: true,
-    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.id}`,
+    shareUrl: `/artwork/${artwork.id}`,
   }));
   const artworks = [...databaseArtworks, ...localArtworks];
 

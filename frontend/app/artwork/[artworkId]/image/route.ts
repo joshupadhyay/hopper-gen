@@ -10,6 +10,8 @@ type Props = {
   params: Promise<{ artworkId: string }>;
 };
 
+const IMMUTABLE_IMAGE_CACHE = "public, max-age=31536000, s-maxage=31536000, immutable";
+
 function isLocalMode() {
   return appConfig.hopperEnv.toLowerCase() === "local";
 }
@@ -52,7 +54,7 @@ export async function GET(_request: Request, { params }: Props) {
       return new Response(data, {
         headers: {
           "content-type": "image/png",
-          "cache-control": "public, max-age=3600",
+          "cache-control": IMMUTABLE_IMAGE_CACHE,
         },
       });
     } catch {
@@ -70,7 +72,9 @@ export async function GET(_request: Request, { params }: Props) {
     return Response.redirect(outputImageUrl(artwork.modalPath), 302);
   }
 
-  const response = await fetch(modalFileUrl(artwork.modalPath), { cache: "no-store" });
+  const response = await fetch(modalFileUrl(artwork.modalPath), {
+    next: { revalidate: 31536000 },
+  });
 
   if (!response.ok || !response.body) {
     return new Response("Not found", { status: response.status || 404 });
@@ -79,7 +83,7 @@ export async function GET(_request: Request, { params }: Props) {
   return new Response(response.body, {
     headers: {
       "content-type": response.headers.get("content-type") ?? artwork.contentType,
-      "cache-control": "no-store",
+      "cache-control": IMMUTABLE_IMAGE_CACHE,
     },
   });
 }

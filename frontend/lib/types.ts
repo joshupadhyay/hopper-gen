@@ -4,6 +4,7 @@ export type GenerationRecord = {
   userPrompt: string;
   fullPrompt: string;
   modalPath: string;
+  previewPath: string | null;
   contentType: string;
   width: number;
   height: number;
@@ -23,6 +24,7 @@ export type ArtworkRecord = {
   createdAt: Date;
   publishedAt: Date;
   modalPath: string;
+  previewPath: string | null;
   contentType: string;
   userPrompt: string;
 };

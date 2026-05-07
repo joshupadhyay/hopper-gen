@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
@@ -46,6 +47,7 @@ type GenerationStatusResponse =
       status: "complete";
       generationId?: string;
       imageUrl: string;
+      previewUrl?: string | null;
       width?: number;
       height?: number;
     }
@@ -127,7 +129,7 @@ function framePreviewClassName(frameId: string) {
   return cn(
     "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
     frameId === "birch" &&
-      "-inset-[15px] border-[15px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+      "-inset-[15px] border-[15px] border-[#d9cbb4] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.18),0_34px_76px_rgba(33,28,24,0.18)]",
     frameId === "dark-wood" &&
       "-inset-[15px] border-[15px] border-[#251912] shadow-[inset_0_0_0_2px_#6b4d31,inset_0_0_0_6px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
     frameId === "gold-ornate" &&
@@ -220,6 +222,10 @@ function xProfileUrl(attribution: string | null | undefined) {
   }
 
   return handle ? `https://twitter.com/${handle}` : null;
+}
+
+function xHandleFromAttribution(attribution: string | null | undefined) {
+  return attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[0] ?? null;
 }
 
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
@@ -425,13 +431,13 @@ export function HomepageClient({
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
+  const generatedImageCount = allArtworks.length;
   const isDraftSelected = Boolean(
     selectedArtwork &&
       !selectedArtwork.published &&
       selectedArtwork.isDraft &&
       selectedArtwork.generationId,
   );
-  const isNewlyCreatedDraft = isDraftSelected && selectedArtwork?.isDraft === true;
   const isAuthorSignedWithX = Boolean(xProfileUrl(author));
 
   function updateVisibleChunks() {
@@ -681,6 +687,7 @@ export function HomepageClient({
           date: new Date().toISOString(),
           relativePath: "",
           imageUrl: statusPayload.imageUrl,
+          previewUrl: statusPayload.previewUrl ?? null,
           prompt,
           published: false,
           isDraft: true,
@@ -864,13 +871,20 @@ export function HomepageClient({
       selectedArtwork.shareUrl ??
       (selectedArtwork.published ? `/artwork/${selectedArtwork.id}` : selectedArtwork.imageUrl);
     const link = absoluteUrl(shareTarget);
+    const author = xHandleFromAttribution(selectedArtwork.attribution) ?? selectedArtwork.attribution;
+    const shareText = `enjoying "${selectedArtwork.title}" by ${author} on the Impressionist Museum\n\n`;
+    const intentUrl = new URL("https://twitter.com/intent/tweet");
+    intentUrl.searchParams.set("text", shareText);
+    intentUrl.searchParams.set("url", link);
 
-    try {
-      await navigator.clipboard.writeText(link);
-      setShareStatus("Link copied.");
-    } catch {
-      setShareStatus(link);
+    const popup = window.open(intentUrl.toString(), "_blank", "noopener,noreferrer");
+
+    if (popup) {
+      setShareStatus(null);
+      return;
     }
+
+    setShareStatus("Could not open X. Check your pop-up settings.");
   }
 
   return (
@@ -880,10 +894,15 @@ export function HomepageClient({
         aria-label="Site header"
       >
         <div>
-          <Link href="/" className="site-brand">
-            The Impressionist Museum
-          </Link>
-          <span>Generated archive</span>
+          <div className="site-brand-row">
+            <Link href="/" className="site-brand">
+              The Impressionist Museum
+            </Link>
+            <span className="site-image-count">
+              {generatedImageCount} {generatedImageCount === 1 ? "image" : "images"} generated
+            </span>
+          </div>
+          <span className="site-kicker">Generated archive</span>
         </div>
         <nav className="site-nav" aria-label="Primary navigation">
           <a href={PERSONAL_SITE_URL} target="_blank" rel="noreferrer">
@@ -925,9 +944,17 @@ export function HomepageClient({
                   className={cn(
                     "canvas-frame",
                     artwork.frameId !== "frameless" && "has-applied-frame",
-                  )}
-                >
-                  <img src={artwork.imageUrl} alt={artwork.title} draggable={false} />
+                    )}
+                  >
+                  <Image
+                    src={artwork.previewUrl ?? artwork.imageUrl}
+                    alt={artwork.title}
+                    width={350}
+                    height={350}
+                    sizes="350px"
+                    quality={70}
+                    draggable={false}
+                  />
                   {artwork.frameId !== "frameless" ? (
                     <span
                       key={artwork.frameId}
@@ -980,7 +1007,14 @@ export function HomepageClient({
                         activeFrame.id !== "frameless" && "has-active-frame",
                       )}
                     >
-                      <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                      <Image
+                        src={selectedArtwork.imageUrl}
+                        alt={selectedArtwork.title}
+                        width={700}
+                        height={700}
+                        sizes="(max-width: 640px) 82vw, 680px"
+                        quality={82}
+                      />
                       <span key={activeFrame.id} className={framePreviewClassName(activeFrame.id)} />
                     </span>
                   </button>
@@ -1003,7 +1037,14 @@ export function HomepageClient({
                     selectedArtwork.frameId !== "frameless" && "has-active-frame",
                   )}
                 >
-                  <img src={selectedArtwork.imageUrl} alt={selectedArtwork.title} />
+                  <Image
+                    src={selectedArtwork.imageUrl}
+                    alt={selectedArtwork.title}
+                    width={700}
+                    height={700}
+                    sizes="(max-width: 640px) 82vw, 680px"
+                    quality={82}
+                  />
                   <span
                     key={selectedArtwork.frameId}
                     className={framePreviewClassName(selectedArtwork.frameId)}
@@ -1013,12 +1054,12 @@ export function HomepageClient({
               {isDraftSelected ? (
                 <div className="frame-instruction">
                   <div className="frame-instruction-copy">
-                    <p className={showFrameHint ? "" : "is-hidden"}>
+                    <p className={!isComposing && showFrameHint ? "" : "is-hidden"}>
                       Use the arrow keys to select a frame.
                     </p>
-                    {isNewlyCreatedDraft ? (
+                    {!isComposing ? (
                       <p className="frame-instruction-note">
-                        Choose a frame first, then click the artwork to add details.
+                        Choose a frame for your masterpiece with the arrow keys
                       </p>
                     ) : null}
                   </div>
@@ -1054,7 +1095,7 @@ export function HomepageClient({
                       setDescription(event.target.value);
                       setFinalizeError(null);
                     }}
-                    maxLength={320}
+                    maxLength={100}
                     rows={2}
                   />
                 </label>
@@ -1093,7 +1134,7 @@ export function HomepageClient({
                 </label>
 
                 <div className="museum-card-foot">
-                  <span className="metadata-note">{description.length}/320</span>
+                  <span className="metadata-note">{description.length}/100</span>
                   <button type="submit" disabled={isFinalizing}>
                     {isFinalizing ? "Saving" : "Save"}
                   </button>
@@ -1125,7 +1166,7 @@ export function HomepageClient({
                 </div>
 
                 <button type="button" className="share-button" onClick={shareArtwork}>
-                  Share
+                  Share on X
                 </button>
                 {shareStatus ? <p className="saved-note">{shareStatus}</p> : null}
               </section>

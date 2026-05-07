@@ -32,11 +32,12 @@ HF_CACHE_DIR = "/root/.cache/huggingface"
 MODEL_ID = "stabilityai/stable-diffusion-xl-base-1.0"
 VAE_ID = "madebyollin/sdxl-vae-fp16-fix"
 ENABLE_REGIONAL_COMPILE = False
-ENABLE_FUSED_QKV = True
+ENABLE_FUSED_QKV = False
+ENABLE_VAE_SLICING = True
 NEGATIVE_PROMPT = "blurry, low quality, cartoon, anime, 3d render, photograph, photo"
 SNAPSHOT_ADAPTER_NAME = os.environ.get("HOPPER_ADAPTER_NAME", "v1")
 WARMUP_PROMPT = "hopper style empty diner interior at dawn"
-WARMUP_STEPS = 4
+WARMUP_STEPS = 2
 WARMUP_SIZE = 1024
 
 PRESETS = {
@@ -109,6 +110,8 @@ class SDXLGenerator:
         # way LoRA loading does, so it's safe to keep.
         self.pipeline.unet.to(memory_format=torch.channels_last)
         self.pipeline.vae.to(memory_format=torch.channels_last)
+        if ENABLE_VAE_SLICING:
+            self.pipeline.vae.enable_slicing()
 
         # Regional compilation made warm calls faster, but cold restores paid
         # the cost back by recompiling after LoRA weight mutation.
@@ -144,7 +147,7 @@ class SDXLGenerator:
         use_lora: bool = True,
         num_images: int = 1,
         guidance_scale: float = 7.5,
-        num_steps: int = 50,
+        num_steps: int = 60,
         width: int = 1024,
         height: int = 1024,
         seed: int = -1,
@@ -222,6 +225,8 @@ class SDXLGenerator:
             "Request summary: "
             f"total={time.perf_counter() - request_started_at:.2f}s, "
             f"lora=snapshotted({self.snapshot_adapter_name}), "
+            f"fused_qkv={'on' if ENABLE_FUSED_QKV else 'off'}, "
+            f"vae_slicing={'on' if ENABLE_VAE_SLICING else 'off'}, "
             f"compile={'on' if ENABLE_REGIONAL_COMPILE else 'off'}"
         )
 
@@ -235,7 +240,7 @@ def main(
     no_lora: bool = False,
     num_images: int = 1,
     guidance_scale: float = 7.5,
-    num_steps: int = 50,
+    num_steps: int = 60,
     preset: str = "square",
     width: int = 0,
     height: int = 0,
