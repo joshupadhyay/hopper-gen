@@ -129,7 +129,7 @@ function framePreviewClassName(frameId: string) {
   return cn(
     "pointer-events-none absolute transition-[opacity,transform] duration-500 ease-out",
     frameId === "birch" &&
-      "-inset-[15px] border-[15px] border-[#e8e0d1] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.16),0_34px_76px_rgba(33,28,24,0.18)]",
+      "-inset-[15px] border-[15px] border-[#d9cbb4] shadow-[inset_0_0_0_2px_rgba(112,85,47,0.18),0_34px_76px_rgba(33,28,24,0.18)]",
     frameId === "dark-wood" &&
       "-inset-[15px] border-[15px] border-[#251912] shadow-[inset_0_0_0_2px_#6b4d31,inset_0_0_0_6px_#1a120d,0_34px_76px_rgba(33,28,24,0.24)]",
     frameId === "gold-ornate" &&
@@ -222,6 +222,10 @@ function xProfileUrl(attribution: string | null | undefined) {
   }
 
   return handle ? `https://twitter.com/${handle}` : null;
+}
+
+function xHandleFromAttribution(attribution: string | null | undefined) {
+  return attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[0] ?? null;
 }
 
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
@@ -434,7 +438,6 @@ export function HomepageClient({
       selectedArtwork.isDraft &&
       selectedArtwork.generationId,
   );
-  const isNewlyCreatedDraft = isDraftSelected && selectedArtwork?.isDraft === true;
   const isAuthorSignedWithX = Boolean(xProfileUrl(author));
 
   function updateVisibleChunks() {
@@ -868,13 +871,20 @@ export function HomepageClient({
       selectedArtwork.shareUrl ??
       (selectedArtwork.published ? `/artwork/${selectedArtwork.id}` : selectedArtwork.imageUrl);
     const link = absoluteUrl(shareTarget);
+    const author = xHandleFromAttribution(selectedArtwork.attribution) ?? selectedArtwork.attribution;
+    const shareText = `enjoying "${selectedArtwork.title}" by ${author} on the Impressionist Museum\n\n`;
+    const intentUrl = new URL("https://twitter.com/intent/tweet");
+    intentUrl.searchParams.set("text", shareText);
+    intentUrl.searchParams.set("url", link);
 
-    try {
-      await navigator.clipboard.writeText(link);
-      setShareStatus("Link copied.");
-    } catch {
-      setShareStatus(link);
+    const popup = window.open(intentUrl.toString(), "_blank", "noopener,noreferrer");
+
+    if (popup) {
+      setShareStatus(null);
+      return;
     }
+
+    setShareStatus("Could not open X. Check your pop-up settings.");
   }
 
   return (
@@ -1044,12 +1054,12 @@ export function HomepageClient({
               {isDraftSelected ? (
                 <div className="frame-instruction">
                   <div className="frame-instruction-copy">
-                    <p className={showFrameHint ? "" : "is-hidden"}>
+                    <p className={!isComposing && showFrameHint ? "" : "is-hidden"}>
                       Use the arrow keys to select a frame.
                     </p>
-                    {isNewlyCreatedDraft ? (
+                    {!isComposing ? (
                       <p className="frame-instruction-note">
-                        Choose a frame first, then click the artwork to add details.
+                        Choose a frame for your masterpiece with the arrow keys
                       </p>
                     ) : null}
                   </div>
@@ -1085,7 +1095,7 @@ export function HomepageClient({
                       setDescription(event.target.value);
                       setFinalizeError(null);
                     }}
-                    maxLength={320}
+                    maxLength={100}
                     rows={2}
                   />
                 </label>
@@ -1124,7 +1134,7 @@ export function HomepageClient({
                 </label>
 
                 <div className="museum-card-foot">
-                  <span className="metadata-note">{description.length}/320</span>
+                  <span className="metadata-note">{description.length}/100</span>
                   <button type="submit" disabled={isFinalizing}>
                     {isFinalizing ? "Saving" : "Save"}
                   </button>
@@ -1156,7 +1166,7 @@ export function HomepageClient({
                 </div>
 
                 <button type="button" className="share-button" onClick={shareArtwork}>
-                  Share
+                  Share on X
                 </button>
                 {shareStatus ? <p className="saved-note">{shareStatus}</p> : null}
               </section>

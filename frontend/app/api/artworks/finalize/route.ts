@@ -10,7 +10,7 @@ const allowedFrames = ["birch", "dark-wood", "gold-ornate", "metal", "frameless"
 const requestSchema = z.object({
   generationId: z.string().uuid(),
   title: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(320).default(""),
+  description: z.string().trim().max(100).default(""),
   attribution: z.string().trim().min(1).max(120),
   frameId: z.string().refine((value) => allowedFrames.includes(value), {
     message: "Choose a valid frame.",

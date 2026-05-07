@@ -29,7 +29,7 @@ export default async function HomePage() {
     published: true,
     isDraft: false,
     isLocked: true,
-    shareUrl: `${appConfig.siteUrl}/artwork/${artwork.id}`,
+    shareUrl: `/artwork/${artwork.id}`,
   }));
   const artworks = [...databaseArtworks, ...localArtworks];
 
