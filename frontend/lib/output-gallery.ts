@@ -62,6 +62,16 @@ function imageUrlFromPath(relativePath: string) {
     .join("/")}`;
 }
 
+function previewPathFromPath(relativePath: string) {
+  return relativePath.replace(/(^|\/)([^/]+)\.png$/i, "$1previews/$2.webp");
+}
+
+function previewUrlFromPath(relativePath: string) {
+  const previewPath = relativePath.replace(/(^|\/)([^/]+)\.png$/i, "$1previews/$2.webp");
+
+  return imageUrlFromPath(previewPath);
+}
+
 async function collectPngFiles(directory: string, root = directory): Promise<OutputGalleryRecord[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const records = await Promise.all(
@@ -78,6 +88,11 @@ async function collectPngFiles(directory: string, root = directory): Promise<Out
 
       const fileStat = await stat(fullPath);
       const relativePath = toPosixPath(relative(root, fullPath));
+      const previewRelativePath = previewPathFromPath(relativePath);
+      const previewFullPath = resolve(root, previewRelativePath);
+      const hasPreview = await stat(previewFullPath)
+        .then((previewStat) => previewStat.isFile())
+        .catch(() => false);
 
       // Keep the client contract URL-based; raw filesystem paths never cross the boundary.
       return [
@@ -92,7 +107,7 @@ async function collectPngFiles(directory: string, root = directory): Promise<Out
           date: fileStat.mtime.toISOString(),
           relativePath,
           imageUrl: imageUrlFromPath(relativePath),
-          previewUrl: null,
+          previewUrl: hasPreview ? previewUrlFromPath(relativePath) : null,
           prompt: null,
           published: true,
           isDraft: false,

@@ -29,7 +29,9 @@ export async function GET(_request: Request, { params }: Props) {
 
   const requestedPath = resolve(outputImagesRoot(), ...path);
 
-  if (extname(requestedPath).toLowerCase() !== ".png") {
+  const extension = extname(requestedPath).toLowerCase();
+
+  if (extension !== ".png" && extension !== ".webp") {
     return new Response("Not found", { status: 404 });
   }
 
@@ -46,7 +48,7 @@ export async function GET(_request: Request, { params }: Props) {
 
     return new Response(data, {
       headers: {
-        "content-type": "image/png",
+        "content-type": extension === ".webp" ? "image/webp" : "image/png",
         "cache-control": "public, max-age=31536000, immutable",
       },
     });

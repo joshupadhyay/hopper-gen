@@ -54,6 +54,13 @@ export const staticSampleFiles = Object.fromEntries(
   staticSamples.map((sample) => [sample.slug, sample.fileName]),
 );
 
+export const staticSamplePreviewFiles = Object.fromEntries(
+  staticSamples.map((sample) => [
+    sample.slug,
+    `previews/${sample.fileName.replace(/\.png$/i, ".webp")}`,
+  ]),
+);
+
 export function getStaticSample(slug: string): ArtworkRecord | null {
   const sample = staticSamples.find((item) => item.slug === slug);
 
@@ -72,7 +79,7 @@ export function getStaticSample(slug: string): ArtworkRecord | null {
     createdAt: sample.publishedAt,
     publishedAt: sample.publishedAt,
     modalPath: sample.fileName,
-    previewPath: null,
+    previewPath: staticSamplePreviewFiles[sample.slug] ?? null,
     contentType: "image/png",
     userPrompt: sample.prompt,
   };
