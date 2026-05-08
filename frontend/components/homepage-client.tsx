@@ -190,8 +190,10 @@ function decodeBase64UrlJson<T>(value: string) {
 
 function absoluteUrl(pathOrUrl: string) {
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
-  if (typeof window === "undefined") return pathOrUrl;
-  return new URL(pathOrUrl, window.location.origin).toString();
+  const baseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (typeof window === "undefined" ? "https://hopper-gen-zeta.vercel.app" : window.location.origin);
+  return new URL(pathOrUrl, baseUrl).toString();
 }
 
 function selectedArtworkUrl(artwork: OutputGalleryImage) {
@@ -226,6 +228,19 @@ function xProfileUrl(attribution: string | null | undefined) {
 
 function xHandleFromAttribution(attribution: string | null | undefined) {
   return attribution?.trim().match(/^@([A-Za-z0-9_]{1,15})$/)?.[0] ?? null;
+}
+
+function xShareIntentUrl(artwork: OutputGalleryImage) {
+  const shareTarget =
+    artwork.shareUrl ?? (artwork.published ? `/artwork/${artwork.id}` : artwork.imageUrl);
+  const link = absoluteUrl(shareTarget);
+  const author = (xHandleFromAttribution(artwork.attribution) ?? artwork.attribution) || "anonymous";
+  const shareText = `enjoying "${artwork.title}" by ${author} on the Impressionist Museum\n\n`;
+  const intentUrl = new URL("https://twitter.com/intent/tweet");
+  intentUrl.searchParams.set("text", shareText);
+  intentUrl.searchParams.set("url", link);
+
+  return intentUrl.toString();
 }
 
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
@@ -414,7 +429,6 @@ export function HomepageClient({
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
-  const [shareStatus, setShareStatus] = useState<string | null>(null);
 
   const allArtworks = useMemo(
     () => [...generatedArtworks, ...artworks],
@@ -424,6 +438,7 @@ export function HomepageClient({
     () => (selectedId ? allArtworks.find((artwork) => artwork.id === selectedId) ?? null : null),
     [allArtworks, selectedId],
   );
+  const selectedShareUrl = selectedArtwork ? xShareIntentUrl(selectedArtwork) : null;
   const canvasPlacements = useMemo(
     () => buildChunkPlacements(allArtworks, layoutSeed, visibleChunks),
     [allArtworks, layoutSeed, visibleChunks],
@@ -597,8 +612,6 @@ export function HomepageClient({
     setDescription(artwork.description);
     setAuthor(artwork.attribution === "hopper style" ? "" : artwork.attribution);
     setFinalizeError(null);
-    setShareStatus(null);
-
     if (!viewport) return;
 
     const targetLeft = node.offsetLeft + node.offsetWidth / 2 - viewport.clientWidth / 2;
@@ -620,6 +633,12 @@ export function HomepageClient({
   async function submitGeneration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isGenerating) return;
+
+    if (!isPromptOpen) {
+      setIsPromptOpen(true);
+      setGenerationError(null);
+      return;
+    }
 
     const prompt = generationPrompt.trim();
     if (!prompt) {
@@ -852,7 +871,6 @@ export function HomepageClient({
       setSelectedTileKey(null);
       setFrameIndex(frameIndexForId(lockedArtwork.frameId));
       setIsComposing(false);
-      setShareStatus(null);
 
       if (lockedArtwork.shareUrl?.startsWith("/")) {
         window.history.replaceState(null, "", lockedArtwork.shareUrl);
@@ -862,29 +880,6 @@ export function HomepageClient({
     } finally {
       setIsFinalizing(false);
     }
-  }
-
-  async function shareArtwork() {
-    if (!selectedArtwork) return;
-
-    const shareTarget =
-      selectedArtwork.shareUrl ??
-      (selectedArtwork.published ? `/artwork/${selectedArtwork.id}` : selectedArtwork.imageUrl);
-    const link = absoluteUrl(shareTarget);
-    const author = xHandleFromAttribution(selectedArtwork.attribution) ?? selectedArtwork.attribution;
-    const shareText = `enjoying "${selectedArtwork.title}" by ${author} on the Impressionist Museum\n\n`;
-    const intentUrl = new URL("https://twitter.com/intent/tweet");
-    intentUrl.searchParams.set("text", shareText);
-    intentUrl.searchParams.set("url", link);
-
-    const popup = window.open(intentUrl.toString(), "_blank", "noopener,noreferrer");
-
-    if (popup) {
-      setShareStatus(null);
-      return;
-    }
-
-    setShareStatus("Could not open X. Check your pop-up settings.");
   }
 
   return (
@@ -1152,7 +1147,11 @@ export function HomepageClient({
                     aria-label="Close artwork details"
                     title="Close"
                   >
-                    X
+                    <span className="close-mark" aria-hidden="true">
+                      <span />
+                      <span />
+                    </span>
+                    <span className="sr-only">Close</span>
                   </button>
                 </div>
 
@@ -1165,10 +1164,16 @@ export function HomepageClient({
                   <p className="museum-description">{selectedArtwork.description}</p>
                 </div>
 
-                <button type="button" className="share-button" onClick={shareArtwork}>
-                  Share on X
-                </button>
-                {shareStatus ? <p className="saved-note">{shareStatus}</p> : null}
+                {selectedShareUrl ? (
+                  <a
+                    className="share-button"
+                    href={selectedShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Share on X
+                  </a>
+                ) : null}
               </section>
             )}
           </div>

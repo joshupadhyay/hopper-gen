@@ -685,17 +685,53 @@ img {
 }
 
 .museum-card-close {
-  border: 0 !important;
-  background: transparent !important;
-  color: rgba(23, 21, 19, 0.68) !important;
-  font-size: 1.08rem !important;
-  line-height: 1 !important;
+  position: relative;
+  display: inline-grid !important;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 1px solid rgba(23, 21, 19, 0.12) !important;
+  background: rgba(255, 253, 247, 0.72) !important;
+  color: rgba(23, 21, 19, 0.7) !important;
   padding: 0 !important;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.close-mark {
+  position: relative;
+  display: block;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.close-mark span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.95rem;
+  height: 1px;
+  background: currentColor;
+  transform-origin: center;
+}
+
+.close-mark span:first-child {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.close-mark span:last-child {
+  transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 .museum-card-close:hover,
 .museum-card-close:focus-visible {
+  background: #fffdf7 !important;
+  border-color: rgba(23, 21, 19, 0.24) !important;
   color: rgba(23, 21, 19, 0.86) !important;
+  transform: translateY(-1px);
 }
 
 .museum-artist-link {
