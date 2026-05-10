@@ -14,6 +14,8 @@ type Props = {
   initialCompose?: boolean;
 };
 
+type GalleryArtwork = OutputGalleryImage;
+
 type FrameTone = {
   id: string;
   name: string;
@@ -27,7 +29,13 @@ type CanvasChunk = {
 
 type CanvasArtworkPlacement = {
   key: string;
-  artwork: OutputGalleryImage;
+  artwork: GalleryArtwork;
+  x: number;
+  y: number;
+};
+
+type CanvasOnboardingPlacement = {
+  key: string;
   x: number;
   y: number;
 };
@@ -80,6 +88,13 @@ const CHUNK_BUFFER = 1;
 const IMAGES_PER_CHUNK = 8;
 const CHUNK_COLUMNS = 4;
 const CHUNK_ROWS = 2;
+const ONBOARDING_MESSAGE =
+  "Scroll around to see generated images, and click to expand. Generate your own image with the plus button!";
+const ONBOARDING_PLACEMENT: CanvasOnboardingPlacement = {
+  key: "onboarding:center",
+  x: CANVAS_ORIGIN - 175,
+  y: CANVAS_ORIGIN - 175,
+};
 
 function modulo(index: number, length: number) {
   return ((index % length) + length) % length;
@@ -316,7 +331,7 @@ function getVisibleChunks(viewport: HTMLDivElement): CanvasChunk[] {
 }
 
 function buildChunkPlacements(
-  artworks: OutputGalleryImage[],
+  artworks: GalleryArtwork[],
   layoutSeed: string | null,
   chunks: CanvasChunk[],
 ) {
@@ -430,23 +445,24 @@ export function HomepageClient({
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
 
-  const allArtworks = useMemo(
+  const galleryArtworks = useMemo<GalleryArtwork[]>(
     () => [...generatedArtworks, ...artworks],
     [artworks, generatedArtworks],
   );
   const selectedArtwork = useMemo(
-    () => (selectedId ? allArtworks.find((artwork) => artwork.id === selectedId) ?? null : null),
-    [allArtworks, selectedId],
+    () =>
+      selectedId ? galleryArtworks.find((artwork) => artwork.id === selectedId) ?? null : null,
+    [galleryArtworks, selectedId],
   );
   const selectedShareUrl = selectedArtwork ? xShareIntentUrl(selectedArtwork) : null;
   const canvasPlacements = useMemo(
-    () => buildChunkPlacements(allArtworks, layoutSeed, visibleChunks),
-    [allArtworks, layoutSeed, visibleChunks],
+    () => buildChunkPlacements(galleryArtworks, layoutSeed, visibleChunks),
+    [galleryArtworks, layoutSeed, visibleChunks],
   );
   const activeFrame = FRAME_TONES[frameIndex];
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
-  const generatedImageCount = allArtworks.length;
+  const generatedImageCount = galleryArtworks.length;
   const isDraftSelected = Boolean(
     selectedArtwork &&
       !selectedArtwork.published &&
@@ -917,6 +933,22 @@ export function HomepageClient({
         onScroll={updateVisibleChunks}
       >
         <section className="canvas-field" aria-label="Generated image canvas">
+          <div
+            className="canvas-artwork canvas-onboarding"
+            style={{
+              left: `${ONBOARDING_PLACEMENT.x}px`,
+              top: `${ONBOARDING_PLACEMENT.y}px`,
+            }}
+            aria-label={ONBOARDING_MESSAGE}
+          >
+            <span className="canvas-frame is-onboarding-frame">
+              <span className="onboarding-empty-image">{ONBOARDING_MESSAGE}</span>
+            </span>
+            <span className="canvas-label">
+              <strong>Image #1</strong>
+            </span>
+          </div>
+
           {canvasPlacements.map((placement) => {
             const artwork = placement.artwork;
             const isSelected = placement.key === selectedTileKey;
@@ -926,7 +958,10 @@ export function HomepageClient({
               <button
                 key={placement.key}
                 type="button"
-                className={`canvas-artwork ${isSelected ? "is-selected" : ""}`}
+                className={cn(
+                  "canvas-artwork",
+                  isSelected && "is-selected",
+                )}
                 data-artwork-id={artwork.id}
                 data-canvas-key={placement.key}
                 style={{
@@ -939,8 +974,8 @@ export function HomepageClient({
                   className={cn(
                     "canvas-frame",
                     artwork.frameId !== "frameless" && "has-applied-frame",
-                    )}
-                  >
+                  )}
+                >
                   <Image
                     src={artwork.previewUrl ?? artwork.imageUrl}
                     alt={artwork.title}
