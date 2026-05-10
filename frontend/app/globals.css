@@ -258,32 +258,15 @@ img {
   background: #ded8ca;
 }
 
-.canvas-frame.is-onboarding-frame {
-  background: rgba(255, 253, 247, 0.88);
-  box-shadow:
-    0 0 0 1.05rem #fffdf8,
-    0 0 0 calc(1.05rem + 1px) rgba(28, 25, 21, 0.12),
-    0 22px 54px rgba(50, 42, 31, 0.11);
-}
-
-.onboarding-empty-image {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  padding: clamp(1.45rem, 5vw, 2.2rem);
-  border: 1px dashed rgba(23, 21, 19, 0.2);
-  background:
-    linear-gradient(rgba(24, 22, 18, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(24, 22, 18, 0.03) 1px, transparent 1px),
-    rgba(255, 253, 247, 0.9);
-  background-size: 28px 28px;
+.onboarding-note {
+  width: min(28rem, 72vw);
+  margin: 0;
   color: rgba(23, 21, 19, 0.74);
   font-family: var(--font-display), serif;
   font-size: clamp(1.1rem, 2vw, 1.45rem);
   font-weight: 500;
-  line-height: 1.22;
-  text-align: center;
+  line-height: 1.28;
+  text-wrap: balance;
 }
 
 .canvas-label {

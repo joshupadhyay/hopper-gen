@@ -89,7 +89,7 @@ const IMAGES_PER_CHUNK = 8;
 const CHUNK_COLUMNS = 4;
 const CHUNK_ROWS = 2;
 const ONBOARDING_MESSAGE =
-  "Scroll around to see generated images, and click to expand. Generate your own image with the plus button!";
+  "Scroll around to see generated images, and click to expand. Use the plus button in the bottom right to generate your own image.";
 const ONBOARDING_PLACEMENT: CanvasOnboardingPlacement = {
   key: "onboarding:center",
   x: CANVAS_ORIGIN - 175,
@@ -941,12 +941,7 @@ export function HomepageClient({
             }}
             aria-label={ONBOARDING_MESSAGE}
           >
-            <span className="canvas-frame is-onboarding-frame">
-              <span className="onboarding-empty-image">{ONBOARDING_MESSAGE}</span>
-            </span>
-            <span className="canvas-label">
-              <strong>Image #1</strong>
-            </span>
+            <p className="onboarding-note">{ONBOARDING_MESSAGE}</p>
           </div>
 
           {canvasPlacements.map((placement) => {
@@ -1226,7 +1221,7 @@ export function HomepageClient({
               setGenerationPrompt(event.target.value);
               setGenerationError(null);
             }}
-            placeholder="Describe a new scene"
+            placeholder="Prompt your masterpiece"
             disabled={isGenerating}
             maxLength={240}
           />
