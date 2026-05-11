@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { completeGeneration } from "@/lib/db";
+import { completeGeneration, getGenerationById } from "@/lib/db";
 import { generationImageUrls } from "@/lib/image-url";
 import { fetchModalStatus, modalFileUrl } from "@/lib/modal";
 
@@ -12,6 +12,27 @@ export async function GET(request: Request, { params }: Props) {
   try {
     const { callId } = await params;
     const generationId = new URL(request.url).searchParams.get("generationId");
+    const existingGeneration = generationId ? await getGenerationById(generationId) : null;
+
+    if (existingGeneration?.status === "generated") {
+      const urls = generationImageUrls({
+        modalPath: existingGeneration.modalPath,
+        previewPath: existingGeneration.previewPath,
+        originalUrl: existingGeneration.originalUrl,
+        previewUrl: existingGeneration.previewUrl,
+      });
+
+      return NextResponse.json({
+        status: "complete",
+        generationId: existingGeneration.id,
+        imageUrl: urls.imageUrl,
+        previewUrl: urls.previewUrl,
+        remoteImageUrl: modalFileUrl(existingGeneration.modalPath),
+        width: existingGeneration.width,
+        height: existingGeneration.height,
+      });
+    }
+
     const status = await fetchModalStatus(callId);
 
     if (status.status === "complete") {

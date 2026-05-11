@@ -20,6 +20,7 @@ export const appConfig = {
   r2PublicBaseUrl: process.env.R2_PUBLIC_BASE_URL,
   sampleImageBaseUrl: process.env.SAMPLE_IMAGE_BASE_URL,
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  webhookSecret: process.env.WEBHOOK_SECRET,
   xClientId: process.env.X_CLIENT_ID ?? process.env.TWITTER_CLIENT_ID,
   xClientSecret: process.env.X_CLIENT_SECRET ?? process.env.TWITTER_CLIENT_SECRET,
   xAuthScope: process.env.X_AUTH_SCOPE ?? "users.read tweet.read",
