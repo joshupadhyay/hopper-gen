@@ -328,6 +328,11 @@ async function r2ObjectExists(options, key) {
   if (response.status === 404) {
     return false;
   }
+  if (response.status === 403) {
+    // Some R2 credentials are write-only. Treat an unreadable HEAD as absent so
+    // the PUT can still proceed; the upload step will report any real auth error.
+    return false;
+  }
   if (!response.ok) {
     throw new Error(`R2 HEAD failed for ${key}: ${response.status} ${await response.text()}`);
   }
