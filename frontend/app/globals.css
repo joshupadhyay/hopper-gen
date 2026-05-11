@@ -220,8 +220,23 @@ img {
 }
 
 .canvas-onboarding {
-  z-index: 2;
-  pointer-events: none;
+  z-index: 1;
+  display: grid;
+  gap: 1rem;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.15rem 3.1rem 1.2rem 1.25rem;
+  border: 1px solid rgba(35, 30, 25, 0.12);
+  background: rgba(255, 253, 247, 0.92);
+  box-shadow:
+    0 0 0 0.65rem #fffdf8,
+    0 0 0 calc(0.65rem + 1px) rgba(28, 25, 21, 0.08),
+    0 18px 42px rgba(50, 42, 31, 0.1);
+  cursor: default;
+  pointer-events: auto;
+}
+
+.canvas-onboarding:hover {
+  transform: none;
 }
 
 .canvas-artwork.is-selected {
@@ -259,14 +274,36 @@ img {
 }
 
 .onboarding-note {
-  width: min(28rem, 72vw);
   margin: 0;
-  color: rgba(23, 21, 19, 0.74);
+  color: rgba(23, 21, 19, 0.78);
   font-family: var(--font-display), serif;
-  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  font-size: 1.2rem;
   font-weight: 500;
-  line-height: 1.28;
+  line-height: 1.35;
   text-wrap: balance;
+}
+
+.onboarding-dismiss {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: rgba(23, 21, 19, 0.62);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.onboarding-dismiss:hover,
+.onboarding-dismiss:focus-visible {
+  color: #171513;
+  outline: none;
 }
 
 .canvas-label {

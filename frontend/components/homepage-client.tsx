@@ -73,6 +73,7 @@ const FRAME_TONES: FrameTone[] = [
 ];
 
 const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
+const ONBOARDING_DISMISSED_STORAGE_KEY = "hopper-gallery-empty-onboarding-dismissed";
 const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
 const X_PROFILE_COOKIE = "hopper_x_profile";
@@ -89,11 +90,11 @@ const IMAGES_PER_CHUNK = 8;
 const CHUNK_COLUMNS = 4;
 const CHUNK_ROWS = 2;
 const ONBOARDING_MESSAGE =
-  "Scroll around to see generated images, and click to expand. Use the plus button in the bottom right to generate your own image.";
+  "Your gallery is empty. Use the plus button to generate your first image.";
 const ONBOARDING_PLACEMENT: CanvasOnboardingPlacement = {
   key: "onboarding:center",
-  x: CANVAS_ORIGIN - 175,
-  y: CANVAS_ORIGIN - 175,
+  x: CANVAS_ORIGIN - 210,
+  y: CANVAS_ORIGIN - 110,
 };
 
 function modulo(index: number, length: number) {
@@ -289,6 +290,18 @@ function readLayoutSeed() {
   return nextSeed;
 }
 
+function readOnboardingDismissed() {
+  if (typeof window === "undefined") return true;
+
+  return window.localStorage.getItem(ONBOARDING_DISMISSED_STORAGE_KEY) === "true";
+}
+
+function writeOnboardingDismissed() {
+  if (typeof window === "undefined") return;
+
+  window.localStorage.setItem(ONBOARDING_DISMISSED_STORAGE_KEY, "true");
+}
+
 function hashString(value: string) {
   let hash = 2166136261;
 
@@ -444,6 +457,7 @@ export function HomepageClient({
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(true);
 
   const galleryArtworks = useMemo<GalleryArtwork[]>(
     () => [...generatedArtworks, ...artworks],
@@ -463,6 +477,7 @@ export function HomepageClient({
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
   const generatedImageCount = galleryArtworks.length;
+  const shouldShowOnboarding = galleryArtworks.length === 0 && !isOnboardingDismissed;
   const isDraftSelected = Boolean(
     selectedArtwork &&
       !selectedArtwork.published &&
@@ -484,6 +499,7 @@ export function HomepageClient({
     if (!viewport) return;
 
     setLayoutSeed(readLayoutSeed());
+    setIsOnboardingDismissed(readOnboardingDismissed());
 
     // Start visitors near world-space 0,0 with room to pan in every direction.
     viewport.scrollTo({
@@ -644,6 +660,11 @@ export function HomepageClient({
         window.history.pushState(null, "", nextUrl);
       }
     }
+  }
+
+  function dismissOnboarding() {
+    writeOnboardingDismissed();
+    setIsOnboardingDismissed(true);
   }
 
   async function submitGeneration(event: FormEvent<HTMLFormElement>) {
@@ -933,16 +954,27 @@ export function HomepageClient({
         onScroll={updateVisibleChunks}
       >
         <section className="canvas-field" aria-label="Generated image canvas">
-          <div
-            className="canvas-artwork canvas-onboarding"
-            style={{
-              left: `${ONBOARDING_PLACEMENT.x}px`,
-              top: `${ONBOARDING_PLACEMENT.y}px`,
-            }}
-            aria-label={ONBOARDING_MESSAGE}
-          >
-            <p className="onboarding-note">{ONBOARDING_MESSAGE}</p>
-          </div>
+          {shouldShowOnboarding ? (
+            <div
+              className="canvas-artwork canvas-onboarding"
+              style={{
+                left: `${ONBOARDING_PLACEMENT.x}px`,
+                top: `${ONBOARDING_PLACEMENT.y}px`,
+              }}
+              aria-label={ONBOARDING_MESSAGE}
+            >
+              <p className="onboarding-note">{ONBOARDING_MESSAGE}</p>
+              <button
+                type="button"
+                className="onboarding-dismiss"
+                onClick={dismissOnboarding}
+                aria-label="Dismiss empty gallery note"
+                title="Dismiss"
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          ) : null}
 
           {canvasPlacements.map((placement) => {
             const artwork = placement.artwork;
