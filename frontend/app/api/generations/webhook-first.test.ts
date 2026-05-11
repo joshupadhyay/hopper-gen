@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const completeGeneration = vi.fn();
 const getGenerationById = vi.fn();
-const fetchModalStatus = vi.fn();
 const modalFileUrl = vi.fn((modalPath: string) => `https://modal.test/files/${modalPath}`);
 
 vi.mock("@/lib/db", () => ({
@@ -11,7 +10,6 @@ vi.mock("@/lib/db", () => ({
 }));
 
 vi.mock("@/lib/modal", () => ({
-  fetchModalStatus,
   modalFileUrl,
 }));
 
@@ -38,7 +36,7 @@ function generation(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("generation completion webhook and status fallback", () => {
+describe("generation completion webhook and DB status", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.WEBHOOK_SECRET = "test-secret";
@@ -96,26 +94,14 @@ describe("generation completion webhook and status fallback", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(fetchModalStatus).not.toHaveBeenCalled();
     await expect(response.json()).resolves.toMatchObject({
       status: "complete",
       generationId: "9c682f17-e1e2-4a73-8fc9-2f02d2b66b9a",
     });
   });
 
-  it("falls back to Modal polling when the DB row is not complete yet", async () => {
+  it("keeps pending generations pending until the webhook completes the DB row", async () => {
     getGenerationById.mockResolvedValueOnce(generation({ status: "pending" }));
-    fetchModalStatus.mockResolvedValueOnce({
-      status: "complete",
-      result: {
-        modal_path: "generated/1f806646-f5eb-468c-95d8-e2d1d276d6de.png",
-        preview_path: "generated/previews/1f806646-f5eb-468c-95d8-e2d1d276d6de.webp",
-        width: 1024,
-        height: 1024,
-        content_type: "image/png",
-      },
-    });
-    completeGeneration.mockResolvedValueOnce(generation());
     const { GET } = await import("./[callId]/route");
 
     const response = await GET(
@@ -126,11 +112,9 @@ describe("generation completion webhook and status fallback", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(fetchModalStatus).toHaveBeenCalledWith("modal-call");
-    expect(completeGeneration).toHaveBeenCalledOnce();
+    expect(completeGeneration).not.toHaveBeenCalled();
     await expect(response.json()).resolves.toMatchObject({
-      status: "complete",
-      generationId: "9c682f17-e1e2-4a73-8fc9-2f02d2b66b9a",
+      status: "pending",
     });
   });
 });

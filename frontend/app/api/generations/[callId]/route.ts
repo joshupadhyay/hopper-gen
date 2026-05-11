@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { completeGeneration, getGenerationById } from "@/lib/db";
+import { getGenerationById } from "@/lib/db";
 import { generationImageUrls } from "@/lib/image-url";
-import { fetchModalStatus, modalFileUrl } from "@/lib/modal";
+import { modalFileUrl } from "@/lib/modal";
 
 type Props = {
   params: Promise<{ callId: string }>;
@@ -10,9 +10,17 @@ type Props = {
 
 export async function GET(request: Request, { params }: Props) {
   try {
-    const { callId } = await params;
+    await params;
     const generationId = new URL(request.url).searchParams.get("generationId");
-    const existingGeneration = generationId ? await getGenerationById(generationId) : null;
+
+    if (!generationId) {
+      return NextResponse.json(
+        { status: "failed", error: "Missing generationId." },
+        { status: 400 },
+      );
+    }
+
+    const existingGeneration = await getGenerationById(generationId);
 
     if (existingGeneration?.status === "generated") {
       const urls = generationImageUrls({
@@ -33,63 +41,7 @@ export async function GET(request: Request, { params }: Props) {
       });
     }
 
-    const status = await fetchModalStatus(callId);
-
-    if (status.status === "complete") {
-      const modalPath = status.result.modalPath ?? status.result.modal_path;
-      if (!modalPath) {
-        return NextResponse.json(
-          { status: "failed", error: "Missing modal path in result" },
-          { status: 500 },
-        );
-      }
-      const previewPath = status.result.previewPath ?? status.result.preview_path ?? null;
-      const r2OriginalKey = status.result.r2OriginalKey ?? status.result.r2_original_key ?? null;
-      const r2PreviewKey = status.result.r2PreviewKey ?? status.result.r2_preview_key ?? null;
-      const originalUrl = status.result.originalUrl ?? status.result.original_url ?? null;
-      const previewUrl = status.result.previewUrl ?? status.result.preview_url ?? null;
-      const storageProvider =
-        status.result.storageProvider ??
-        status.result.storage_provider ??
-        (originalUrl || previewUrl ? "r2" : "modal");
-      const width = status.result.width ?? 1024;
-      const height = status.result.height ?? 1024;
-      const contentType =
-        status.result.contentType ?? status.result.content_type ?? "image/png";
-      const generation = generationId
-        ? await completeGeneration({
-            generationId,
-            modalPath,
-            previewPath,
-            storageProvider,
-            r2OriginalKey,
-            r2PreviewKey,
-            originalUrl,
-            previewUrl,
-            contentType,
-            width,
-            height,
-          })
-        : null;
-      const urls = generationImageUrls({
-        modalPath,
-        previewPath,
-        originalUrl,
-        previewUrl,
-      });
-
-      return NextResponse.json({
-        status: "complete",
-        generationId: generation?.id ?? generationId ?? undefined,
-        imageUrl: urls.imageUrl,
-        previewUrl: urls.previewUrl,
-        remoteImageUrl: modalFileUrl(modalPath),
-        width,
-        height,
-      });
-    }
-
-    return NextResponse.json(status);
+    return NextResponse.json({ status: "pending" });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Status check failed.";
