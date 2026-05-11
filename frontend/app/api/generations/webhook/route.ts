@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import * as z from "zod";
 
 import { appConfig } from "@/lib/config";
 import { completeGeneration } from "@/lib/db";
