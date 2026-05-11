@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { createHash, createHmac } from "node:crypto";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,16 +11,19 @@ import postgres from "postgres";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = resolve(SCRIPT_DIR, "..");
 const REPO_ROOT = resolve(FRONTEND_DIR, "..");
-const DEFAULT_NODE22_DIR =
-  "/Users/joshu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin";
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 const PREVIEW_SIZE = 512;
+const AWS_REGION = "auto";
+const AWS_SERVICE = "s3";
 
 function parseArgs(argv) {
   const options = {
     dryRun: false,
     limit: null,
     bucket: process.env.R2_BUCKET ?? "hopper-gen-pr",
+    endpoint: process.env.R2_ENDPOINT,
+    accessKeyId: process.env.R2_ACCESS_KEY_ID,
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
     publicBaseUrl: process.env.R2_PUBLIC_BASE_URL,
     modalVolume: process.env.MODAL_VOLUME ?? "hopper-gallery",
     workDir: process.env.R2_MIGRATION_WORK_DIR ?? "/tmp/hopper-r2-migration",
@@ -39,6 +42,15 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg === "--bucket") {
       options.bucket = argv[index + 1] ?? options.bucket;
+      index += 1;
+    } else if (arg === "--endpoint") {
+      options.endpoint = argv[index + 1] ?? options.endpoint;
+      index += 1;
+    } else if (arg === "--access-key-id") {
+      options.accessKeyId = argv[index + 1] ?? options.accessKeyId;
+      index += 1;
+    } else if (arg === "--secret-access-key") {
+      options.secretAccessKey = argv[index + 1] ?? options.secretAccessKey;
       index += 1;
     } else if (arg === "--public-base-url") {
       options.publicBaseUrl = argv[index + 1] ?? options.publicBaseUrl;
@@ -69,7 +81,20 @@ function parseArgs(argv) {
     throw new Error("Set R2_PUBLIC_BASE_URL or pass --public-base-url.");
   }
 
+  if (!options.dryRun) {
+    if (!options.endpoint) {
+      throw new Error("Set R2_ENDPOINT or pass --endpoint.");
+    }
+    if (!options.accessKeyId) {
+      throw new Error("Set R2_ACCESS_KEY_ID or pass --access-key-id.");
+    }
+    if (!options.secretAccessKey) {
+      throw new Error("Set R2_SECRET_ACCESS_KEY or pass --secret-access-key.");
+    }
+  }
+
   options.publicBaseUrl = options.publicBaseUrl.replace(/\/$/, "");
+  options.endpoint = options.endpoint?.replace(/\/$/, "");
   return options;
 }
 
@@ -82,6 +107,9 @@ Options:
   --dry-run                    Print planned objects without downloading or uploading
   --limit <n>                  Limit rows for smoke testing
   --bucket <name>              R2 bucket name (default: hopper-gen-pr)
+  --endpoint <url>             R2 S3 endpoint, e.g. https://<account>.r2.cloudflarestorage.com
+  --access-key-id <key>        R2 access key ID
+  --secret-access-key <key>    R2 secret access key
   --public-base-url <url>      Public image base URL, e.g. https://images.example.com
   --modal-volume <name>        Modal volume name (default: hopper-gallery)
   --work-dir <path>            Local temp directory (default: /tmp/hopper-r2-migration)
@@ -92,10 +120,7 @@ Options:
 }
 
 function commandEnv() {
-  return {
-    ...process.env,
-    PATH: `${DEFAULT_NODE22_DIR}:${process.env.PATH ?? ""}`,
-  };
+  return { ...process.env };
 }
 
 async function runCommand(command, args, options = {}) {
@@ -200,19 +225,6 @@ async function getRows(sql, limit) {
   return rows;
 }
 
-async function r2ObjectExists(bucket, key, workDir) {
-  const destination = join(workDir, ".r2-check", createHash("sha1").update(key).digest("hex"));
-  await mkdir(dirname(destination), { recursive: true });
-  const result = await runCommand(
-    "bunx",
-    ["wrangler", "r2", "object", "get", `${bucket}/${key}`, "--file", destination, "--remote"],
-    { allowFailure: true },
-  );
-  await rm(destination, { force: true });
-
-  return result.code === 0;
-}
-
 async function downloadModalFile(volume, remotePath, localPath) {
   await mkdir(dirname(localPath), { recursive: true });
   await runCommand("modal", ["volume", "get", volume, remotePath, localPath, "--force"]);
@@ -236,22 +248,108 @@ image.save(target, format="WEBP", quality=82, method=6)
   await runCommand("uv", ["run", "python", "-c", code], { cwd: join(REPO_ROOT, "scripts") });
 }
 
-async function uploadR2Object(bucket, key, filePath, contentType) {
-  await runCommand("bunx", [
-    "wrangler",
-    "r2",
-    "object",
-    "put",
-    `${bucket}/${key}`,
-    "--file",
-    filePath,
-    "--content-type",
-    contentType,
-    "--cache-control",
-    IMMUTABLE_CACHE,
-    "--remote",
-    "--force",
-  ]);
+function hmac(key, value, encoding) {
+  return createHmac("sha256", key).update(value, "utf8").digest(encoding);
+}
+
+function sha256Hex(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function encodeObjectKey(key) {
+  return key.split("/").map(encodeURIComponent).join("/");
+}
+
+function amzDateParts(date = new Date()) {
+  const iso = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  return {
+    amzDate: iso,
+    dateStamp: iso.slice(0, 8),
+  };
+}
+
+function signedR2Headers(options, method, key, body, extraHeaders = {}) {
+  const { amzDate, dateStamp } = amzDateParts();
+  const endpoint = new URL(options.endpoint);
+  const pathname = `/${options.bucket}/${encodeObjectKey(key)}`;
+  const payloadHash = sha256Hex(body ?? "");
+  const headers = {
+    host: endpoint.host,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+    ...extraHeaders,
+  };
+  const sortedHeaderNames = Object.keys(headers)
+    .map((name) => name.toLowerCase())
+    .sort();
+  const canonicalHeaders = sortedHeaderNames
+    .map((name) => `${name}:${String(headers[name] ?? headers[Object.keys(headers).find((keyName) => keyName.toLowerCase() === name)]).trim()}\n`)
+    .join("");
+  const signedHeaders = sortedHeaderNames.join(";");
+  const credentialScope = `${dateStamp}/${AWS_REGION}/${AWS_SERVICE}/aws4_request`;
+  const canonicalRequest = [
+    method,
+    pathname,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join("\n");
+  const dateKey = hmac(`AWS4${options.secretAccessKey}`, dateStamp);
+  const regionKey = hmac(dateKey, AWS_REGION);
+  const serviceKey = hmac(regionKey, AWS_SERVICE);
+  const signingKey = hmac(serviceKey, "aws4_request");
+  const signature = hmac(signingKey, stringToSign, "hex");
+
+  return {
+    url: `${endpoint.origin}${pathname}`,
+    headers: {
+      ...headers,
+      Authorization:
+        `AWS4-HMAC-SHA256 Credential=${options.accessKeyId}/${credentialScope}, ` +
+        `SignedHeaders=${signedHeaders}, Signature=${signature}`,
+    },
+  };
+}
+
+async function r2ObjectExists(options, key) {
+  const signed = signedR2Headers(options, "HEAD", key, "");
+  const response = await fetch(signed.url, {
+    method: "HEAD",
+    headers: signed.headers,
+  });
+
+  if (response.status === 404) {
+    return false;
+  }
+  if (!response.ok) {
+    throw new Error(`R2 HEAD failed for ${key}: ${response.status} ${await response.text()}`);
+  }
+
+  return true;
+}
+
+async function uploadR2Object(options, key, filePath, contentType) {
+  const body = await readFile(filePath);
+  const signed = signedR2Headers(options, "PUT", key, body, {
+    "cache-control": IMMUTABLE_CACHE,
+    "content-type": contentType,
+  });
+  const response = await fetch(signed.url, {
+    method: "PUT",
+    headers: signed.headers,
+    body,
+  });
+
+  if (!response.ok) {
+    throw new Error(`R2 PUT failed for ${key}: ${response.status} ${await response.text()}`);
+  }
 }
 
 async function fileSize(path) {
@@ -286,13 +384,13 @@ async function migrateRow(sql, row, options) {
 
   try {
     const originalExists =
-      options.skipExisting && (await r2ObjectExists(options.bucket, originalKey, options.workDir));
+      options.skipExisting && (await r2ObjectExists(options, originalKey));
     const previewExists =
-      options.skipExisting && (await r2ObjectExists(options.bucket, previewKey, options.workDir));
+      options.skipExisting && (await r2ObjectExists(options, previewKey));
 
     if (!originalExists) {
       await downloadModalFile(options.modalVolume, row.modal_path, originalPath);
-      await uploadR2Object(options.bucket, originalKey, originalPath, "image/png");
+      await uploadR2Object(options, originalKey, originalPath, "image/png");
     }
 
     if (!previewExists) {
@@ -316,7 +414,7 @@ async function migrateRow(sql, row, options) {
         await generatePreview(originalPath, previewPath);
       }
 
-      await uploadR2Object(options.bucket, previewKey, previewPath, "image/webp");
+      await uploadR2Object(options, previewKey, previewPath, "image/webp");
     }
 
     report.originalBytes = await fileSize(originalPath).catch(() => 0);
@@ -373,7 +471,7 @@ async function main() {
     throw new Error("Set DATABASE_URL before running the migration.");
   }
 
-  const sql = postgres(databaseUrl, { prepare: false, max: 2 });
+  const sql = postgres(databaseUrl, { prepare: false, max: 2, onnotice: () => {} });
   await mkdir(options.workDir, { recursive: true });
 
   try {
