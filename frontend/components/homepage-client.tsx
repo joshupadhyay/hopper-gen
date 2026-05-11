@@ -73,7 +73,7 @@ const FRAME_TONES: FrameTone[] = [
 ];
 
 const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
-const ONBOARDING_DISMISSED_STORAGE_KEY = "hopper-gallery-empty-onboarding-dismissed";
+const ONBOARDING_DISMISSED_STORAGE_KEY = "hopper-gallery-empty-onboarding-dismissed-v2";
 const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
 const X_PROFILE_COOKIE = "hopper_x_profile";
@@ -477,7 +477,7 @@ export function HomepageClient({
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
   const generatedImageCount = galleryArtworks.length;
-  const shouldShowOnboarding = galleryArtworks.length === 0 && !isOnboardingDismissed;
+  const shouldShowOnboarding = generatedArtworks.length === 0 && !isOnboardingDismissed;
   const isDraftSelected = Boolean(
     selectedArtwork &&
       !selectedArtwork.published &&
