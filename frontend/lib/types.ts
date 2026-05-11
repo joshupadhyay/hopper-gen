@@ -5,6 +5,11 @@ export type GenerationRecord = {
   fullPrompt: string;
   modalPath: string;
   previewPath: string | null;
+  storageProvider: string;
+  r2OriginalKey: string | null;
+  r2PreviewKey: string | null;
+  originalUrl: string | null;
+  previewUrl: string | null;
   contentType: string;
   width: number;
   height: number;
@@ -25,6 +30,11 @@ export type ArtworkRecord = {
   publishedAt: Date;
   modalPath: string;
   previewPath: string | null;
+  storageProvider: string;
+  r2OriginalKey: string | null;
+  r2PreviewKey: string | null;
+  originalUrl: string | null;
+  previewUrl: string | null;
   contentType: string;
   userPrompt: string;
 };

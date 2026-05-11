@@ -68,6 +68,10 @@ export async function GET(_request: Request, { params }: Props) {
     return new Response("Not found", { status: 404 });
   }
 
+  if (artwork.originalUrl) {
+    return Response.redirect(artwork.originalUrl, 302);
+  }
+
   if (!artwork.modalPath.startsWith("generated/")) {
     return Response.redirect(outputImageUrl(artwork.modalPath), 302);
   }

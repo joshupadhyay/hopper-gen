@@ -7,7 +7,7 @@ import {
   getGenerationById,
   listCanvasArtworks,
 } from "@/lib/db";
-import { artworkImageUrls, proxiedModalImageUrl } from "@/lib/image-url";
+import { artworkImageUrls, generationImageUrls } from "@/lib/image-url";
 import { getOutputGallery, type OutputGalleryImage } from "@/lib/output-gallery";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +64,8 @@ export default async function GenerationPage({ params }: Props) {
     ...artworkImageUrls({
       artworkId: artwork.id,
       previewPath: artwork.previewPath,
+      originalUrl: artwork.originalUrl,
+      previewUrl: artwork.previewUrl,
     }),
     prompt: artwork.userPrompt,
     published: true,
@@ -81,8 +83,12 @@ export default async function GenerationPage({ params }: Props) {
     frameId: "frameless",
     date: generation.createdAt.toISOString(),
     relativePath: "",
-    imageUrl: proxiedModalImageUrl(generation.modalPath) ?? "",
-    previewUrl: proxiedModalImageUrl(generation.previewPath),
+    ...generationImageUrls({
+      modalPath: generation.modalPath,
+      previewPath: generation.previewPath,
+      originalUrl: generation.originalUrl,
+      previewUrl: generation.previewUrl,
+    }),
     prompt: generation.userPrompt,
     published: false,
     isDraft: true,

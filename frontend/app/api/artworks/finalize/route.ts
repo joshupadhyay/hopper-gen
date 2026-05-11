@@ -51,6 +51,8 @@ export async function POST(request: Request) {
         ...artworkImageUrls({
           artworkId: artwork.id,
           previewPath: artwork.previewPath,
+          originalUrl: artwork.originalUrl,
+          previewUrl: artwork.previewUrl,
         }),
         prompt: artwork.userPrompt,
         published: true,

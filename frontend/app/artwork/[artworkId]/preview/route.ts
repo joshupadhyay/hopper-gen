@@ -15,6 +15,10 @@ export async function GET(_request: Request, { params }: Props) {
     return new Response("Not found", { status: 404 });
   }
 
+  if (artwork.previewUrl) {
+    return Response.redirect(artwork.previewUrl, 302);
+  }
+
   if (!artwork.previewPath) {
     return Response.redirect(`/artwork/${artwork.id}/image`, 302);
   }

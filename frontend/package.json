@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "bun --bun next dev",
     "build": "bun --bun next build",
+    "migrate:modal-r2": "bun scripts/migrate-modal-images-to-r2.mjs",
     "start": "bun --bun next start",
     "test": "bun --bun vitest run --passWithNoTests"
   },
