@@ -36,6 +36,11 @@ async function ensureSchema() {
           full_prompt text not null,
           modal_path text not null,
           preview_path text,
+          storage_provider text not null default 'modal',
+          r2_original_key text,
+          r2_preview_key text,
+          original_url text,
+          preview_url text,
           content_type text not null default 'image/png',
           width integer not null,
           height integer not null,
@@ -101,6 +106,31 @@ async function ensureSchema() {
       `;
 
       await db`
+        alter table generations
+        add column if not exists storage_provider text not null default 'modal';
+      `;
+
+      await db`
+        alter table generations
+        add column if not exists r2_original_key text;
+      `;
+
+      await db`
+        alter table generations
+        add column if not exists r2_preview_key text;
+      `;
+
+      await db`
+        alter table generations
+        add column if not exists original_url text;
+      `;
+
+      await db`
+        alter table generations
+        add column if not exists preview_url text;
+      `;
+
+      await db`
         alter table artworks
         add column if not exists description text not null default '';
       `;
@@ -122,6 +152,11 @@ type GenerationRow = {
   full_prompt: string;
   modal_path: string;
   preview_path: string | null;
+  storage_provider: string;
+  r2_original_key: string | null;
+  r2_preview_key: string | null;
+  original_url: string | null;
+  preview_url: string | null;
   content_type: string;
   width: number;
   height: number;
@@ -143,6 +178,11 @@ type ArtworkRow = {
   published_at: Date;
   modal_path: string;
   preview_path: string | null;
+  storage_provider: string;
+  r2_original_key: string | null;
+  r2_preview_key: string | null;
+  original_url: string | null;
+  preview_url: string | null;
   content_type: string;
   user_prompt: string;
 };
@@ -161,6 +201,11 @@ function mapGeneration(row: GenerationRow): GenerationRecord {
     fullPrompt: row.full_prompt,
     modalPath: row.modal_path,
     previewPath: row.preview_path,
+    storageProvider: row.storage_provider,
+    r2OriginalKey: row.r2_original_key,
+    r2PreviewKey: row.r2_preview_key,
+    originalUrl: row.original_url,
+    previewUrl: row.preview_url,
     contentType: row.content_type,
     width: row.width,
     height: row.height,
@@ -183,6 +228,11 @@ function mapArtwork(row: ArtworkRow): ArtworkRecord {
     publishedAt: row.published_at,
     modalPath: row.modal_path,
     previewPath: row.preview_path,
+    storageProvider: row.storage_provider,
+    r2OriginalKey: row.r2_original_key,
+    r2PreviewKey: row.r2_preview_key,
+    originalUrl: row.original_url,
+    previewUrl: row.preview_url,
     contentType: row.content_type,
     userPrompt: row.user_prompt,
   };
@@ -194,6 +244,11 @@ export async function createGeneration(input: {
   fullPrompt: string;
   modalPath: string;
   previewPath?: string | null;
+  storageProvider?: string;
+  r2OriginalKey?: string | null;
+  r2PreviewKey?: string | null;
+  originalUrl?: string | null;
+  previewUrl?: string | null;
   contentType: string;
   width: number;
   height: number;
@@ -208,6 +263,11 @@ export async function createGeneration(input: {
       full_prompt,
       modal_path,
       preview_path,
+      storage_provider,
+      r2_original_key,
+      r2_preview_key,
+      original_url,
+      preview_url,
       content_type,
       width,
       height,
@@ -219,6 +279,11 @@ export async function createGeneration(input: {
       ${input.fullPrompt},
       ${input.modalPath},
       ${input.previewPath ?? null},
+      ${input.storageProvider ?? "modal"},
+      ${input.r2OriginalKey ?? null},
+      ${input.r2PreviewKey ?? null},
+      ${input.originalUrl ?? null},
+      ${input.previewUrl ?? null},
       ${input.contentType},
       ${input.width},
       ${input.height},
@@ -230,6 +295,11 @@ export async function createGeneration(input: {
       full_prompt = excluded.full_prompt,
       modal_path = excluded.modal_path,
       preview_path = excluded.preview_path,
+      storage_provider = excluded.storage_provider,
+      r2_original_key = excluded.r2_original_key,
+      r2_preview_key = excluded.r2_preview_key,
+      original_url = excluded.original_url,
+      preview_url = excluded.preview_url,
       content_type = excluded.content_type,
       width = excluded.width,
       height = excluded.height,
@@ -244,6 +314,11 @@ export async function completeGeneration(input: {
   generationId: string;
   modalPath: string;
   previewPath?: string | null;
+  storageProvider?: string;
+  r2OriginalKey?: string | null;
+  r2PreviewKey?: string | null;
+  originalUrl?: string | null;
+  previewUrl?: string | null;
   contentType: string;
   width: number;
   height: number;
@@ -254,6 +329,11 @@ export async function completeGeneration(input: {
     set
       modal_path = ${input.modalPath},
       preview_path = ${input.previewPath ?? null},
+      storage_provider = ${input.storageProvider ?? "modal"},
+      r2_original_key = ${input.r2OriginalKey ?? null},
+      r2_preview_key = ${input.r2PreviewKey ?? null},
+      original_url = ${input.originalUrl ?? null},
+      preview_url = ${input.previewUrl ?? null},
       content_type = ${input.contentType},
       width = ${input.width},
       height = ${input.height},
@@ -294,7 +374,7 @@ export async function finalizeArtwork(input: {
   }
 
   const [existing] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.storage_provider, g.r2_original_key, g.r2_preview_key, g.original_url, g.preview_url, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.generation_id = ${input.generationId}
@@ -351,7 +431,7 @@ export async function finalizeArtwork(input: {
   `;
 
   const [joined] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.storage_provider, g.r2_original_key, g.r2_preview_key, g.original_url, g.preview_url, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.id = ${row.id}
@@ -368,7 +448,7 @@ export async function listCanvasArtworks(limit = 60) {
 
   await ensureSchema();
   const rows = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.storage_provider, g.r2_original_key, g.r2_preview_key, g.original_url, g.preview_url, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     order by a.published_at desc
@@ -409,7 +489,7 @@ export async function getArtworkByGenerationId(generationId: string) {
 
   await ensureSchema();
   const [row] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.storage_provider, g.r2_original_key, g.r2_preview_key, g.original_url, g.preview_url, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.generation_id = ${generationId}
@@ -430,7 +510,7 @@ export async function getArtworkById(id: string) {
 
   await ensureSchema();
   const [row] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.storage_provider, g.r2_original_key, g.r2_preview_key, g.original_url, g.preview_url, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.id = ${id}
@@ -447,7 +527,7 @@ export async function getArtworkBySlug(slug: string) {
 
   await ensureSchema();
   const [row] = await getSql()<ArtworkRow[]>`
-    select a.*, g.modal_path, g.preview_path, g.content_type, g.user_prompt
+    select a.*, g.modal_path, g.preview_path, g.storage_provider, g.r2_original_key, g.r2_preview_key, g.original_url, g.preview_url, g.content_type, g.user_prompt
     from artworks a
     join generations g on g.id = a.generation_id
     where a.slug = ${slug}

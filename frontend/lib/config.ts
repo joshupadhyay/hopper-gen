@@ -17,6 +17,7 @@ export const appConfig = {
   modalFileBaseUrl: process.env.MODAL_FILE_BASE_URL,
   modalKey: process.env.MODAL_KEY,
   modalSecret: process.env.MODAL_SECRET,
+  r2PublicBaseUrl: process.env.R2_PUBLIC_BASE_URL,
   sampleImageBaseUrl: process.env.SAMPLE_IMAGE_BASE_URL,
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   xClientId: process.env.X_CLIENT_ID ?? process.env.TWITTER_CLIENT_ID,

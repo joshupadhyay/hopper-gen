@@ -10,9 +10,23 @@ export function proxiedModalImageUrl(modalPath: string | null | undefined) {
 export function artworkImageUrls(input: {
   artworkId: string;
   previewPath?: string | null;
+  originalUrl?: string | null;
+  previewUrl?: string | null;
 }) {
   return {
-    imageUrl: `/artwork/${input.artworkId}/image`,
-    previewUrl: proxiedModalImageUrl(input.previewPath),
+    imageUrl: input.originalUrl ?? `/artwork/${input.artworkId}/image`,
+    previewUrl: input.previewUrl ?? proxiedModalImageUrl(input.previewPath),
+  };
+}
+
+export function generationImageUrls(input: {
+  modalPath: string;
+  previewPath?: string | null;
+  originalUrl?: string | null;
+  previewUrl?: string | null;
+}) {
+  return {
+    imageUrl: input.originalUrl ?? proxiedModalImageUrl(input.modalPath) ?? "",
+    previewUrl: input.previewUrl ?? proxiedModalImageUrl(input.previewPath),
   };
 }

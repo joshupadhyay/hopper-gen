@@ -24,6 +24,8 @@ export default async function HomePage() {
     ...artworkImageUrls({
       artworkId: artwork.id,
       previewPath: artwork.previewPath,
+      originalUrl: artwork.originalUrl,
+      previewUrl: artwork.previewUrl,
     }),
     prompt: artwork.userPrompt,
     published: true,

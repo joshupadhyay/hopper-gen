@@ -80,6 +80,11 @@ export function getStaticSample(slug: string): ArtworkRecord | null {
     publishedAt: sample.publishedAt,
     modalPath: sample.fileName,
     previewPath: staticSamplePreviewFiles[sample.slug] ?? null,
+    storageProvider: "local",
+    r2OriginalKey: null,
+    r2PreviewKey: null,
+    originalUrl: null,
+    previewUrl: null,
     contentType: "image/png",
     userPrompt: sample.prompt,
   };

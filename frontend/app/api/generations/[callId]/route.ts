@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { completeGeneration } from "@/lib/db";
-import { proxiedModalImageUrl } from "@/lib/image-url";
+import { generationImageUrls } from "@/lib/image-url";
 import { fetchModalStatus, modalFileUrl } from "@/lib/modal";
 
 type Props = {
@@ -22,8 +22,15 @@ export async function GET(request: Request, { params }: Props) {
           { status: 500 },
         );
       }
-      const localImageUrl = proxiedModalImageUrl(modalPath);
       const previewPath = status.result.previewPath ?? status.result.preview_path ?? null;
+      const r2OriginalKey = status.result.r2OriginalKey ?? status.result.r2_original_key ?? null;
+      const r2PreviewKey = status.result.r2PreviewKey ?? status.result.r2_preview_key ?? null;
+      const originalUrl = status.result.originalUrl ?? status.result.original_url ?? null;
+      const previewUrl = status.result.previewUrl ?? status.result.preview_url ?? null;
+      const storageProvider =
+        status.result.storageProvider ??
+        status.result.storage_provider ??
+        (originalUrl || previewUrl ? "r2" : "modal");
       const width = status.result.width ?? 1024;
       const height = status.result.height ?? 1024;
       const contentType =
@@ -33,17 +40,28 @@ export async function GET(request: Request, { params }: Props) {
             generationId,
             modalPath,
             previewPath,
+            storageProvider,
+            r2OriginalKey,
+            r2PreviewKey,
+            originalUrl,
+            previewUrl,
             contentType,
             width,
             height,
           })
         : null;
+      const urls = generationImageUrls({
+        modalPath,
+        previewPath,
+        originalUrl,
+        previewUrl,
+      });
 
       return NextResponse.json({
         status: "complete",
         generationId: generation?.id ?? generationId ?? undefined,
-        imageUrl: localImageUrl,
-        previewUrl: proxiedModalImageUrl(previewPath),
+        imageUrl: urls.imageUrl,
+        previewUrl: urls.previewUrl,
         remoteImageUrl: modalFileUrl(modalPath),
         width,
         height,

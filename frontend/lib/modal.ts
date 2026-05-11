@@ -31,6 +31,16 @@ type ModalImageResult = {
   modalPath?: string;
   preview_path?: string;
   previewPath?: string;
+  r2_original_key?: string;
+  r2OriginalKey?: string;
+  r2_preview_key?: string;
+  r2PreviewKey?: string;
+  original_url?: string;
+  originalUrl?: string;
+  preview_url?: string;
+  previewUrl?: string;
+  storage_provider?: string;
+  storageProvider?: string;
   content_type?: string;
   contentType?: string;
   width?: number;

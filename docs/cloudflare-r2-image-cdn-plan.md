@@ -194,9 +194,10 @@ The likely cost is negligible at current scale and still low at much larger gall
 
 1. Provision R2 bucket and image custom domain.
 2. Add R2 credentials to Modal and Vercel environments.
-3. Implement upload-on-generation and DB persistence.
-4. Serve new images from CDN URLs with Modal fallback.
-5. Backfill existing published images.
+3. Backfill existing published images with:
+   `cd frontend && R2_PUBLIC_BASE_URL=https://<public-image-domain> bun run migrate:modal-r2 -- --bucket hopper-gen-pr --dry-run`
+4. Re-run the migration without `--dry-run` after reviewing the proposed keys.
+5. Serve migrated images from CDN URLs with Modal fallback.
 6. Run paired profiling:
    - current Modal route cold and warm
    - R2 custom domain cold edge and warm edge

@@ -32,6 +32,8 @@ function toGalleryArtwork(artwork: Awaited<ReturnType<typeof getArtworkById>>): 
     ...artworkImageUrls({
       artworkId: artwork.id,
       previewPath: artwork.previewPath,
+      originalUrl: artwork.originalUrl,
+      previewUrl: artwork.previewUrl,
     }),
     prompt: artwork.userPrompt,
     published: true,
@@ -64,7 +66,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const origin = await siteOrigin();
-  const imageUrl = `${origin}/artwork/${artwork.id}/preview`;
+  const imageUrl = artwork.previewUrl ?? `${origin}/artwork/${artwork.id}/preview`;
 
   return {
     title: `${artwork.title} | Hopper Studio`,
