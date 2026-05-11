@@ -90,7 +90,7 @@ const IMAGES_PER_CHUNK = 8;
 const CHUNK_COLUMNS = 4;
 const CHUNK_ROWS = 2;
 const ONBOARDING_MESSAGE =
-  "Your gallery is empty. Use the plus button to generate your first image.";
+  "Click an image to expand it. Use the plus button to generate your own masterpiece";
 const ONBOARDING_PLACEMENT: CanvasOnboardingPlacement = {
   key: "onboarding:center",
   x: CANVAS_ORIGIN - 210,
