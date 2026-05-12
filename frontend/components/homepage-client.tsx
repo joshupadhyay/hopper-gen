@@ -270,6 +270,10 @@ function downloadFilename(artwork: OutputGalleryImage) {
   return `${base || "hopper-artwork"}.png`;
 }
 
+function downloadHref(artwork: OutputGalleryImage) {
+  return artwork.published ? `/artwork/${artwork.id}/download` : artwork.imageUrl;
+}
+
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
   const attribution = value?.trim() || "anonymous";
   const profileUrl = xProfileUrl(attribution);
@@ -1083,10 +1087,14 @@ export function HomepageClient({
           )}
           onClick={clearSelectedArtwork}
         >
-          <div className="focus-viewer" onClick={(event) => event.stopPropagation()}>
+          <div className="focus-viewer">
             <div className="focus-stage">
               {isDraftSelected ? (
-                <div className="frame-carousel" aria-label="Frame selector">
+                <div
+                  className="frame-carousel"
+                  aria-label="Frame selector"
+                  onClick={(event) => event.stopPropagation()}
+                >
                   <button
                     type="button"
                     className="frame-side frame-side-left"
@@ -1139,6 +1147,7 @@ export function HomepageClient({
                     "fixed-artwork-preview locked-artwork-preview",
                     selectedArtwork.frameId !== "frameless" && "has-active-frame",
                   )}
+                  onClick={(event) => event.stopPropagation()}
                 >
                   <Image
                     src={selectedArtwork.imageUrl}
@@ -1172,7 +1181,11 @@ export function HomepageClient({
             </div>
 
             {isDraftSelected ? (
-              <form className="museum-card" onSubmit={submitDraft}>
+              <form
+                className="museum-card"
+                onSubmit={submitDraft}
+                onClick={(event) => event.stopPropagation()}
+              >
                 <div className="museum-card-head">
                   <span>Details</span>
                   <button type="button" onClick={() => setIsComposing(false)}>
@@ -1246,7 +1259,11 @@ export function HomepageClient({
                 {finalizeError ? <p className="saved-note error-note">{finalizeError}</p> : null}
               </form>
             ) : (
-              <section className="museum-card viewing-card" aria-label="Artwork details">
+              <section
+                className="museum-card viewing-card"
+                aria-label="Artwork details"
+                onClick={(event) => event.stopPropagation()}
+              >
                 <button
                   type="button"
                   className="museum-card-close"
@@ -1287,7 +1304,7 @@ export function HomepageClient({
                   ) : null}
                   <a
                     className="artwork-action artwork-action-icon"
-                    href={selectedArtwork.imageUrl}
+                    href={downloadHref(selectedArtwork)}
                     download={downloadFilename(selectedArtwork)}
                     aria-label={`Download ${selectedArtwork.title}`}
                     title="Download"
@@ -1311,7 +1328,11 @@ export function HomepageClient({
       ) : null}
 
       <form
-        className={cn("floating-generate", isPromptOpen && "is-open")}
+        className={cn(
+          "floating-generate",
+          isPromptOpen && "is-open",
+          selectedArtwork && "is-suppressed",
+        )}
         onSubmit={submitGeneration}
       >
         <div className="floating-prompt" aria-hidden={!isPromptOpen}>

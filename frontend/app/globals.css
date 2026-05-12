@@ -1008,6 +1008,15 @@ img {
   justify-items: end;
   gap: 0.9rem;
   pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.floating-generate.is-suppressed {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.4rem) scale(0.96);
 }
 
 .floating-prompt {
