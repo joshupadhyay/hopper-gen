@@ -82,6 +82,7 @@ const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 const HEADER_HIDE_DELAY_MS = 4800;
 const HEADER_REVEAL_ZONE_PX = 96;
+const ONBOARDING_AUTO_DISMISS_MS = 6500;
 const CANVAS_SIZE = 160000;
 const CANVAS_ORIGIN = CANVAS_SIZE / 2;
 const CHUNK_WIDTH = 1800;
@@ -258,6 +259,19 @@ function xShareIntentUrl(artwork: OutputGalleryImage) {
   intentUrl.searchParams.set("url", link);
 
   return intentUrl.toString();
+}
+
+function downloadFilename(artwork: OutputGalleryImage) {
+  const base = (artwork.title || titleFromId(artwork.id))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  return `${base || "hopper-artwork"}.png`;
+}
+
+function downloadHref(artwork: OutputGalleryImage) {
+  return artwork.published ? `/artwork/${artwork.id}/download` : artwork.imageUrl;
 }
 
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
@@ -644,6 +658,17 @@ export function HomepageClient({
 
     return () => window.clearTimeout(timer);
   }, [isDraftSelected, selectedArtwork, isComposing]);
+
+  useEffect(() => {
+    if (!shouldShowOnboarding) return;
+
+    const dismissTimer = window.setTimeout(() => {
+      writeOnboardingDismissed();
+      setIsOnboardingDismissed(true);
+    }, ONBOARDING_AUTO_DISMISS_MS);
+
+    return () => window.clearTimeout(dismissTimer);
+  }, [shouldShowOnboarding]);
 
   function clearSelectedArtwork() {
     const shouldResetUrl = selectedArtwork?.published;
@@ -1060,11 +1085,16 @@ export function HomepageClient({
             isDraftSelected && isComposing && "is-composing",
             !isDraftSelected && "is-viewing",
           )}
+          onClick={clearSelectedArtwork}
         >
           <div className="focus-viewer">
             <div className="focus-stage">
               {isDraftSelected ? (
-                <div className="frame-carousel" aria-label="Frame selector">
+                <div
+                  className="frame-carousel"
+                  aria-label="Frame selector"
+                  onClick={(event) => event.stopPropagation()}
+                >
                   <button
                     type="button"
                     className="frame-side frame-side-left"
@@ -1117,6 +1147,7 @@ export function HomepageClient({
                     "fixed-artwork-preview locked-artwork-preview",
                     selectedArtwork.frameId !== "frameless" && "has-active-frame",
                   )}
+                  onClick={(event) => event.stopPropagation()}
                 >
                   <Image
                     src={selectedArtwork.imageUrl}
@@ -1150,7 +1181,11 @@ export function HomepageClient({
             </div>
 
             {isDraftSelected ? (
-              <form className="museum-card" onSubmit={submitDraft}>
+              <form
+                className="museum-card"
+                onSubmit={submitDraft}
+                onClick={(event) => event.stopPropagation()}
+              >
                 <div className="museum-card-head">
                   <span>Details</span>
                   <button type="button" onClick={() => setIsComposing(false)}>
@@ -1224,24 +1259,27 @@ export function HomepageClient({
                 {finalizeError ? <p className="saved-note error-note">{finalizeError}</p> : null}
               </form>
             ) : (
-              <section className="museum-card viewing-card" aria-label="Artwork details">
-                <div className="museum-card-head">
-                  <button
-                    type="button"
-                    className="museum-card-close"
-                    onClick={clearSelectedArtwork}
-                    aria-label="Close artwork details"
-                    title="Close"
-                  >
-                    <span className="close-mark" aria-hidden="true">
-                      <span />
-                      <span />
-                    </span>
-                    <span className="sr-only">Close</span>
-                  </button>
-                </div>
+              <section
+                className="museum-card viewing-card"
+                aria-label="Artwork details"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  className="museum-card-close"
+                  onClick={clearSelectedArtwork}
+                  aria-label="Close artwork details"
+                  title="Close"
+                >
+                  <span className="close-mark" aria-hidden="true">
+                    <span />
+                    <span />
+                  </span>
+                  <span className="sr-only">Close</span>
+                </button>
 
                 <div className="museum-label-copy">
+                  <span className="museum-card-eyebrow">Archive label</span>
                   <h2>{selectedArtwork.title}</h2>
                   <p className="museum-artist">
                     <ArtworkAttribution value={selectedArtwork.attribution} />
@@ -1250,16 +1288,39 @@ export function HomepageClient({
                   <p className="museum-description">{selectedArtwork.description}</p>
                 </div>
 
-                {selectedShareUrl ? (
+                <div className="artwork-actions" aria-label="Artwork actions">
+                  {selectedShareUrl ? (
+                    <a
+                      className="artwork-action artwork-action-primary"
+                      href={selectedShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span className="x-action-mark" aria-hidden="true">
+                        X
+                      </span>
+                      <span>Share</span>
+                    </a>
+                  ) : null}
                   <a
-                    className="share-button"
-                    href={selectedShareUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    className="artwork-action artwork-action-icon"
+                    href={downloadHref(selectedArtwork)}
+                    download={downloadFilename(selectedArtwork)}
+                    aria-label={`Download ${selectedArtwork.title}`}
+                    title="Download"
                   >
-                    Share on X
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M12 3v11m0 0 4-4m-4 4-4-4M5 19h14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                      />
+                    </svg>
                   </a>
-                ) : null}
+                </div>
               </section>
             )}
           </div>
@@ -1267,7 +1328,11 @@ export function HomepageClient({
       ) : null}
 
       <form
-        className={cn("floating-generate", isPromptOpen && "is-open")}
+        className={cn(
+          "floating-generate",
+          isPromptOpen && "is-open",
+          selectedArtwork && "is-suppressed",
+        )}
         onSubmit={submitGeneration}
       >
         <div className="floating-prompt" aria-hidden={!isPromptOpen}>
