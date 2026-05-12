@@ -82,6 +82,7 @@ const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 const HEADER_HIDE_DELAY_MS = 4800;
 const HEADER_REVEAL_ZONE_PX = 96;
+const ONBOARDING_AUTO_DISMISS_MS = 6500;
 const CANVAS_SIZE = 160000;
 const CANVAS_ORIGIN = CANVAS_SIZE / 2;
 const CHUNK_WIDTH = 1800;
@@ -653,6 +654,17 @@ export function HomepageClient({
 
     return () => window.clearTimeout(timer);
   }, [isDraftSelected, selectedArtwork, isComposing]);
+
+  useEffect(() => {
+    if (!shouldShowOnboarding) return;
+
+    const dismissTimer = window.setTimeout(() => {
+      writeOnboardingDismissed();
+      setIsOnboardingDismissed(true);
+    }, ONBOARDING_AUTO_DISMISS_MS);
+
+    return () => window.clearTimeout(dismissTimer);
+  }, [shouldShowOnboarding]);
 
   function clearSelectedArtwork() {
     const shouldResetUrl = selectedArtwork?.published;
