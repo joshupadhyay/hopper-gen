@@ -260,6 +260,15 @@ function xShareIntentUrl(artwork: OutputGalleryImage) {
   return intentUrl.toString();
 }
 
+function downloadFilename(artwork: OutputGalleryImage) {
+  const base = (artwork.title || titleFromId(artwork.id))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  return `${base || "hopper-artwork"}.png`;
+}
+
 function ArtworkAttribution({ value }: { value: string | null | undefined }) {
   const attribution = value?.trim() || "anonymous";
   const profileUrl = xProfileUrl(attribution);
@@ -1060,8 +1069,9 @@ export function HomepageClient({
             isDraftSelected && isComposing && "is-composing",
             !isDraftSelected && "is-viewing",
           )}
+          onClick={clearSelectedArtwork}
         >
-          <div className="focus-viewer">
+          <div className="focus-viewer" onClick={(event) => event.stopPropagation()}>
             <div className="focus-stage">
               {isDraftSelected ? (
                 <div className="frame-carousel" aria-label="Frame selector">
@@ -1225,23 +1235,22 @@ export function HomepageClient({
               </form>
             ) : (
               <section className="museum-card viewing-card" aria-label="Artwork details">
-                <div className="museum-card-head">
-                  <button
-                    type="button"
-                    className="museum-card-close"
-                    onClick={clearSelectedArtwork}
-                    aria-label="Close artwork details"
-                    title="Close"
-                  >
-                    <span className="close-mark" aria-hidden="true">
-                      <span />
-                      <span />
-                    </span>
-                    <span className="sr-only">Close</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="museum-card-close"
+                  onClick={clearSelectedArtwork}
+                  aria-label="Close artwork details"
+                  title="Close"
+                >
+                  <span className="close-mark" aria-hidden="true">
+                    <span />
+                    <span />
+                  </span>
+                  <span className="sr-only">Close</span>
+                </button>
 
                 <div className="museum-label-copy">
+                  <span className="museum-card-eyebrow">Archive label</span>
                   <h2>{selectedArtwork.title}</h2>
                   <p className="museum-artist">
                     <ArtworkAttribution value={selectedArtwork.attribution} />
@@ -1250,16 +1259,39 @@ export function HomepageClient({
                   <p className="museum-description">{selectedArtwork.description}</p>
                 </div>
 
-                {selectedShareUrl ? (
+                <div className="artwork-actions" aria-label="Artwork actions">
+                  {selectedShareUrl ? (
+                    <a
+                      className="artwork-action artwork-action-primary"
+                      href={selectedShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span className="x-action-mark" aria-hidden="true">
+                        X
+                      </span>
+                      <span>Share</span>
+                    </a>
+                  ) : null}
                   <a
-                    className="share-button"
-                    href={selectedShareUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    className="artwork-action artwork-action-icon"
+                    href={selectedArtwork.imageUrl}
+                    download={downloadFilename(selectedArtwork)}
+                    aria-label={`Download ${selectedArtwork.title}`}
+                    title="Download"
                   >
-                    Share on X
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M12 3v11m0 0 4-4m-4 4-4-4M5 19h14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                      />
+                    </svg>
                   </a>
-                ) : null}
+                </div>
               </section>
             )}
           </div>
