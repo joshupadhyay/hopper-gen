@@ -2,6 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,35 @@ const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 const PREVIEW_SIZE = 512;
 const AWS_REGION = "auto";
 const AWS_SERVICE = "s3";
+
+function loadDotenvFile(path) {
+  if (!existsSync(path)) return;
+
+  for (const rawLine of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    const separatorIndex = line.indexOf("=");
+    if (separatorIndex < 0) continue;
+
+    const key = line.slice(0, separatorIndex).trim().replace(/^export\s+/, "");
+    let value = line.slice(separatorIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    if (!process.env[key]) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadDotenvFile(resolve(REPO_ROOT, ".env"));
+loadDotenvFile(resolve(FRONTEND_DIR, ".env"));
+loadDotenvFile(resolve(FRONTEND_DIR, ".env.local"));
 
 function parseArgs(argv) {
   const options = {

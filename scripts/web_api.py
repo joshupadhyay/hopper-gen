@@ -3,6 +3,9 @@ Modal web endpoints for Hopper generation and image file delivery.
 
 Deploy with:
     modal deploy scripts/web_api.py
+
+Requires a Modal secret named `cloudflare-secrets` with:
+    R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_BASE_URL
 """
 
 import io
@@ -29,13 +32,23 @@ from class_generate import (
     image as base_image,
 )
 
-image = base_image.pip_install("fastapi[standard]", "requests").add_local_python_source("class_generate")
+image = base_image.pip_install("boto3", "fastapi[standard]", "requests").add_local_python_source(
+    "class_generate"
+)
 
 app = modal.App("hopper-web-api")
 
 gallery_volume = modal.Volume.from_name("hopper-gallery", create_if_missing=True)
 GALLERY_DIR = "/gallery"
 PREVIEW_SIZE = 512
+R2_CACHE_CONTROL = "public, max-age=31536000, immutable"
+R2_SECRET_KEYS = [
+    "R2_ENDPOINT",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "R2_BUCKET",
+    "R2_PUBLIC_BASE_URL",
+]
 
 
 def derivative_path(modal_path: str, folder: str) -> str:
@@ -50,6 +63,78 @@ def save_webp_derivative(image, output_path: Path, size: int, quality: int):
     if derivative.mode not in ("RGB", "RGBA"):
         derivative = derivative.convert("RGB")
     derivative.save(output_path, format="WEBP", quality=quality, method=6)
+
+
+def public_object_url(base_url: str, key: str) -> str:
+    return f"{base_url.rstrip('/')}/{key.lstrip('/')}"
+
+
+def r2_endpoint_url(endpoint: str, bucket: str) -> str:
+    endpoint = endpoint.rstrip("/")
+    bucket_suffix = f"/{bucket}"
+    if endpoint.endswith(bucket_suffix):
+        return endpoint[: -len(bucket_suffix)]
+    return endpoint
+
+
+def r2_object_keys(run_name: str, width: int, height: int) -> tuple[str, str]:
+    base = f"outputs/{run_name}/{run_name}"
+    return f"{base}_{width}x{height}.png", f"{base}_{PREVIEW_SIZE}x{PREVIEW_SIZE}.webp"
+
+
+def upload_outputs_to_r2(
+    run_name: str,
+    original_path: Path,
+    preview_path: Path,
+    width: int,
+    height: int,
+) -> dict:
+    missing = [key for key in R2_SECRET_KEYS if not os.environ.get(key)]
+    if missing:
+        print(f"Skipping R2 upload; missing env vars: {', '.join(missing)}")
+        return {}
+
+    import boto3
+
+    bucket = os.environ["R2_BUCKET"]
+    public_base_url = os.environ["R2_PUBLIC_BASE_URL"]
+    original_key, preview_key = r2_object_keys(run_name, width, height)
+    client = boto3.client(
+        "s3",
+        endpoint_url=r2_endpoint_url(os.environ["R2_ENDPOINT"], bucket),
+        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+        region_name="auto",
+    )
+
+    started_at = time.perf_counter()
+    client.upload_file(
+        str(original_path),
+        bucket,
+        original_key,
+        ExtraArgs={
+            "ContentType": "image/png",
+            "CacheControl": R2_CACHE_CONTROL,
+        },
+    )
+    client.upload_file(
+        str(preview_path),
+        bucket,
+        preview_key,
+        ExtraArgs={
+            "ContentType": "image/webp",
+            "CacheControl": R2_CACHE_CONTROL,
+        },
+    )
+    print(f"Uploaded generated image outputs to R2 in {time.perf_counter() - started_at:.2f}s")
+
+    return {
+        "storage_provider": "r2",
+        "r2_original_key": original_key,
+        "r2_preview_key": preview_key,
+        "original_url": public_object_url(public_base_url, original_key),
+        "preview_url": public_object_url(public_base_url, preview_key),
+    }
 
 
 def notify_generation_webhook(webhook_url: str | None, webhook_secret: str | None, payload: dict):
@@ -86,6 +171,7 @@ def notify_generation_webhook(webhook_url: str | None, webhook_secret: str | Non
     },
     secrets=[
         modal.Secret.from_name("huggingface-secret"),
+        modal.Secret.from_name("cloudflare-secrets", required_keys=R2_SECRET_KEYS),
         modal.Secret.from_dict(
             {"HOPPER_ADAPTER_NAME": os.environ.get("HOPPER_ADAPTER_NAME", "v1")}
         ),
@@ -197,6 +283,18 @@ class HopperWebGenerator:
         save_webp_derivative(result, preview_output_path, PREVIEW_SIZE, 82)
 
         gallery_volume.commit()
+        r2_payload = {}
+        try:
+            r2_payload = upload_outputs_to_r2(
+                run_name,
+                output_path,
+                preview_output_path,
+                width,
+                height,
+            )
+        except Exception as exc:
+            print(f"R2 upload failed; continuing with Modal Volume paths: {exc}")
+
         print(
             "H100 request summary: "
             f"total={time.perf_counter() - request_started_at:.2f}s, "
@@ -215,6 +313,7 @@ class HopperWebGenerator:
             "content_type": "image/png",
             "width": width,
             "height": height,
+            **r2_payload,
         }
         notify_generation_webhook(webhook_url, webhook_secret, payload)
 
