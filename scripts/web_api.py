@@ -4,7 +4,7 @@ Modal web endpoints for Hopper generation and image file delivery.
 Deploy with:
     modal deploy scripts/web_api.py
 
-Requires a Modal secret named `cloudflare-r2` with:
+Requires a Modal secret named `cloudflare-secrets` with:
     R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_BASE_URL
 """
 
@@ -171,7 +171,7 @@ def notify_generation_webhook(webhook_url: str | None, webhook_secret: str | Non
     },
     secrets=[
         modal.Secret.from_name("huggingface-secret"),
-        modal.Secret.from_name("cloudflare-r2", required_keys=R2_SECRET_KEYS),
+        modal.Secret.from_name("cloudflare-secrets", required_keys=R2_SECRET_KEYS),
         modal.Secret.from_dict(
             {"HOPPER_ADAPTER_NAME": os.environ.get("HOPPER_ADAPTER_NAME", "v1")}
         ),
