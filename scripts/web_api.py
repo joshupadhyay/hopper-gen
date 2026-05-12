@@ -29,7 +29,7 @@ from class_generate import (
     image as base_image,
 )
 
-image = base_image.pip_install("fastapi[standard]", "requests").add_local_python_source("class_generate")
+image = base_image.pip_install("fastapi[standard]").add_local_python_source("class_generate")
 
 app = modal.App("hopper-web-api")
 
@@ -50,27 +50,6 @@ def save_webp_derivative(image, output_path: Path, size: int, quality: int):
     if derivative.mode not in ("RGB", "RGBA"):
         derivative = derivative.convert("RGB")
     derivative.save(output_path, format="WEBP", quality=quality, method=6)
-
-
-def notify_generation_webhook(webhook_url: str | None, webhook_secret: str | None, payload: dict):
-    if not webhook_url or not webhook_secret:
-        return
-
-    try:
-        import requests
-
-        response = requests.post(
-            webhook_url,
-            json=payload,
-            headers={"x-hopper-webhook-secret": webhook_secret},
-            timeout=10,
-        )
-        response.raise_for_status()
-        print(f"Generation webhook delivered to {webhook_url}")
-    except Exception as exc:
-        # The Vercel status route still polls Modal as a fallback. Do not fail the
-        # generation just because the completion notification could not be sent.
-        print(f"Generation webhook failed: {exc}")
 
 
 @app.cls(
@@ -158,9 +137,6 @@ class HopperWebGenerator:
         num_steps: int = 60,
         width: int = 1024,
         height: int = 1024,
-        generation_id: str | None = None,
-        webhook_url: str | None = None,
-        webhook_secret: str | None = None,
     ):
         import torch
 
@@ -206,19 +182,13 @@ class HopperWebGenerator:
             f"compile={'on' if ENABLE_REGIONAL_COMPILE else 'off'}"
         )
 
-        payload = {
-            "generationId": generation_id,
-            "runName": run_name,
-            "status": "complete",
+        return {
             "modal_path": modal_path,
             "preview_path": preview_path,
             "content_type": "image/png",
             "width": width,
             "height": height,
         }
-        notify_generation_webhook(webhook_url, webhook_secret, payload)
-
-        return payload
 
 @app.function(
     image=image,
@@ -233,9 +203,6 @@ def generate_app():
     class GenerateRequest(BaseModel):
         prompt: str
         runName: str
-        generationId: str | None = None
-        webhookUrl: str | None = None
-        webhookSecret: str | None = None
         adapterName: str = "v1"
         guidanceScale: float = 7.5
         numSteps: int = 60
@@ -252,9 +219,6 @@ def generate_app():
             num_steps=payload.numSteps,
             width=payload.width,
             height=payload.height,
-            generation_id=payload.generationId,
-            webhook_url=payload.webhookUrl,
-            webhook_secret=payload.webhookSecret,
         )
         return {"callId": call.object_id, "runName": payload.runName}
 

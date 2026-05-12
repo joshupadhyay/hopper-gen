@@ -14,9 +14,6 @@ function generateBaseUrl(): string {
 type ModalGeneratePayload = {
   prompt: string;
   runName: string;
-  generationId?: string;
-  webhookUrl?: string;
-  webhookSecret?: string;
   adapterName: string;
   guidanceScale: number;
   numSteps: number;

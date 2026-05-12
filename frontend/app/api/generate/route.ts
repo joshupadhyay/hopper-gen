@@ -40,11 +40,6 @@ export async function POST(request: Request) {
     const spawn = await spawnViaModal({
       prompt: fullPrompt,
       runName: payload.runName,
-      generationId: generation.id,
-      webhookUrl: appConfig.webhookSecret
-        ? `${appConfig.siteUrl.replace(/\/$/, "")}/api/generations/webhook`
-        : undefined,
-      webhookSecret: appConfig.webhookSecret,
       adapterName: appConfig.generationDefaults.adapterName,
       guidanceScale: appConfig.generationDefaults.guidanceScale,
       numSteps: appConfig.generationDefaults.numSteps,

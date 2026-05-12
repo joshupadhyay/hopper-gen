@@ -73,7 +73,6 @@ const FRAME_TONES: FrameTone[] = [
 ];
 
 const LAYOUT_SEED_STORAGE_KEY = "hopper-gallery-layout-seed";
-const LAYOUT_SEED_TTL_MS = 60 * 60 * 1000;
 const ONBOARDING_DISMISSED_STORAGE_KEY = "hopper-gallery-empty-onboarding-dismissed-v2";
 const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
@@ -283,34 +282,11 @@ function ArtworkAttribution({ value }: { value: string | null | undefined }) {
 function readLayoutSeed() {
   if (typeof window === "undefined") return null;
 
-  const storedValue = window.localStorage.getItem(LAYOUT_SEED_STORAGE_KEY);
-  const now = Date.now();
-
-  if (storedValue) {
-    try {
-      const parsed = JSON.parse(storedValue) as { seed?: unknown; createdAt?: unknown };
-
-      if (
-        typeof parsed.seed === "string" &&
-        typeof parsed.createdAt === "number" &&
-        now - parsed.createdAt < LAYOUT_SEED_TTL_MS
-      ) {
-        return parsed.seed;
-      }
-    } catch {
-      window.localStorage.setItem(
-        LAYOUT_SEED_STORAGE_KEY,
-        JSON.stringify({ seed: storedValue, createdAt: now }),
-      );
-      return storedValue;
-    }
-  }
+  const storedSeed = window.localStorage.getItem(LAYOUT_SEED_STORAGE_KEY);
+  if (storedSeed) return storedSeed;
 
   const nextSeed = createLayoutSeed();
-  window.localStorage.setItem(
-    LAYOUT_SEED_STORAGE_KEY,
-    JSON.stringify({ seed: nextSeed, createdAt: now }),
-  );
+  window.localStorage.setItem(LAYOUT_SEED_STORAGE_KEY, nextSeed);
   return nextSeed;
 }
 
