@@ -15,6 +15,16 @@ const webhookSchema = z.object({
   modal_path: z.string().optional(),
   previewPath: z.string().nullable().optional(),
   preview_path: z.string().nullable().optional(),
+  r2OriginalKey: z.string().nullable().optional(),
+  r2_original_key: z.string().nullable().optional(),
+  r2PreviewKey: z.string().nullable().optional(),
+  r2_preview_key: z.string().nullable().optional(),
+  originalUrl: z.string().url().nullable().optional(),
+  original_url: z.string().url().nullable().optional(),
+  previewUrl: z.string().url().nullable().optional(),
+  preview_url: z.string().url().nullable().optional(),
+  storageProvider: z.string().optional(),
+  storage_provider: z.string().optional(),
   contentType: z.string().optional(),
   content_type: z.string().optional(),
   width: z.number().int().positive().optional(),
@@ -39,11 +49,21 @@ export async function POST(request: Request) {
     }
 
     const previewPath = payload.previewPath ?? payload.preview_path ?? null;
+    const originalUrl = payload.originalUrl ?? payload.original_url ?? null;
+    const previewUrl = payload.previewUrl ?? payload.preview_url ?? null;
     const contentType = payload.contentType ?? payload.content_type ?? "image/png";
     const generation = await completeGeneration({
       generationId: payload.generationId,
       modalPath,
       previewPath,
+      storageProvider:
+        payload.storageProvider ??
+        payload.storage_provider ??
+        (originalUrl || previewUrl ? "r2" : "modal"),
+      r2OriginalKey: payload.r2OriginalKey ?? payload.r2_original_key ?? null,
+      r2PreviewKey: payload.r2PreviewKey ?? payload.r2_preview_key ?? null,
+      originalUrl,
+      previewUrl,
       contentType,
       width: payload.width ?? 1024,
       height: payload.height ?? 1024,

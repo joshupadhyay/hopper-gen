@@ -82,6 +82,67 @@ describe("generation completion webhook and DB status", () => {
     });
   });
 
+  it("persists R2 URLs when Modal uploads outputs before the webhook", async () => {
+    completeGeneration.mockResolvedValueOnce(
+      generation({
+        storageProvider: "r2",
+        r2OriginalKey:
+          "outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_1024x1024.png",
+        r2PreviewKey:
+          "outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_512x512.webp",
+        originalUrl:
+          "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_1024x1024.png",
+        previewUrl:
+          "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_512x512.webp",
+      }),
+    );
+    const { POST } = await import("./webhook/route");
+
+    const response = await POST(
+      new Request("https://app.test/api/generations/webhook", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-hopper-webhook-secret": "test-secret",
+        },
+        body: JSON.stringify({
+          generationId: "9c682f17-e1e2-4a73-8fc9-2f02d2b66b9a",
+          status: "complete",
+          modal_path: "generated/1f806646-f5eb-468c-95d8-e2d1d276d6de.png",
+          preview_path: "generated/previews/1f806646-f5eb-468c-95d8-e2d1d276d6de.webp",
+          storage_provider: "r2",
+          r2_original_key:
+            "outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_1024x1024.png",
+          r2_preview_key:
+            "outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_512x512.webp",
+          original_url:
+            "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_1024x1024.png",
+          preview_url:
+            "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_512x512.webp",
+          width: 1024,
+          height: 1024,
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(completeGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storageProvider: "r2",
+        originalUrl:
+          "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_1024x1024.png",
+        previewUrl:
+          "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_512x512.webp",
+      }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      imageUrl:
+        "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_1024x1024.png",
+      previewUrl:
+        "https://images.example.com/outputs/1f806646-f5eb-468c-95d8-e2d1d276d6de/1f806646-f5eb-468c-95d8-e2d1d276d6de_512x512.webp",
+    });
+  });
+
   it("returns webhook-completed DB state without polling Modal", async () => {
     getGenerationById.mockResolvedValueOnce(generation());
     const { GET } = await import("./[callId]/route");
