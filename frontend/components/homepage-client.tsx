@@ -2,7 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  FormEvent,
+  PointerEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { CSSProperties } from "react";
 
 import type { OutputGalleryImage } from "@/lib/output-gallery";
 import { cn } from "@/lib/utils";
@@ -83,8 +91,12 @@ const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
 const HEADER_HIDE_DELAY_MS = 4800;
 const HEADER_REVEAL_ZONE_PX = 96;
 const ONBOARDING_AUTO_DISMISS_MS = 6500;
+const GENERATION_FRAME_TIP_MS = 2000;
 const CANVAS_SIZE = 160000;
 const CANVAS_ORIGIN = CANVAS_SIZE / 2;
+const CANVAS_ZOOM_MIN = 0.7;
+const CANVAS_ZOOM_MAX = 1.25;
+const CANVAS_ZOOM_STEP = 0.1;
 const CHUNK_WIDTH = 1800;
 const CHUNK_HEIGHT = 1400;
 const CHUNK_BUFFER = 1;
@@ -359,13 +371,19 @@ function chunkKey(chunkX: number, chunkY: number) {
   return `${chunkX}:${chunkY}`;
 }
 
-function getVisibleChunks(viewport: HTMLDivElement): CanvasChunk[] {
+function clampCanvasZoom(value: number) {
+  return Math.min(CANVAS_ZOOM_MAX, Math.max(CANVAS_ZOOM_MIN, value));
+}
+
+function getVisibleChunks(viewport: HTMLDivElement, canvasZoom: number): CanvasChunk[] {
   const bufferX = CHUNK_WIDTH * CHUNK_BUFFER;
   const bufferY = CHUNK_HEIGHT * CHUNK_BUFFER;
-  const worldLeft = viewport.scrollLeft - CANVAS_ORIGIN - bufferX;
-  const worldTop = viewport.scrollTop - CANVAS_ORIGIN - bufferY;
-  const worldRight = viewport.scrollLeft + viewport.clientWidth - CANVAS_ORIGIN + bufferX;
-  const worldBottom = viewport.scrollTop + viewport.clientHeight - CANVAS_ORIGIN + bufferY;
+  const worldLeft = viewport.scrollLeft / canvasZoom - CANVAS_ORIGIN - bufferX;
+  const worldTop = viewport.scrollTop / canvasZoom - CANVAS_ORIGIN - bufferY;
+  const worldRight =
+    (viewport.scrollLeft + viewport.clientWidth) / canvasZoom - CANVAS_ORIGIN + bufferX;
+  const worldBottom =
+    (viewport.scrollTop + viewport.clientHeight) / canvasZoom - CANVAS_ORIGIN + bufferY;
   const startX = Math.floor(worldLeft / CHUNK_WIDTH);
   const endX = Math.floor(worldRight / CHUNK_WIDTH);
   const startY = Math.floor(worldTop / CHUNK_HEIGHT);
@@ -465,6 +483,7 @@ export function HomepageClient({
 }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const headerTimerRef = useRef<number | null>(null);
+  const generationTipTimerRef = useRef<number | null>(null);
   const dragRef = useRef({
     pointerId: 0,
     isDragging: false,
@@ -491,6 +510,8 @@ export function HomepageClient({
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [generationPrompt, setGenerationPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [canvasZoom, setCanvasZoom] = useState(1);
+  const [showGenerationFrameTip, setShowGenerationFrameTip] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
@@ -529,7 +550,40 @@ export function HomepageClient({
     if (!viewport) return;
 
     // Future DB/API version: request these chunk coordinates from /api/gallery/chunk.
-    setVisibleChunks(getVisibleChunks(viewport));
+    setVisibleChunks(getVisibleChunks(viewport, canvasZoom));
+  }
+
+  function showFrameSelectionTip() {
+    if (generationTipTimerRef.current) {
+      window.clearTimeout(generationTipTimerRef.current);
+    }
+
+    setShowGenerationFrameTip(true);
+    generationTipTimerRef.current = window.setTimeout(() => {
+      setShowGenerationFrameTip(false);
+    }, GENERATION_FRAME_TIP_MS);
+  }
+
+  function updateCanvasZoom(nextZoom: number) {
+    const viewport = viewportRef.current;
+
+    setCanvasZoom((currentZoom) => {
+      const clampedZoom = clampCanvasZoom(nextZoom);
+      if (clampedZoom === currentZoom) return currentZoom;
+
+      if (viewport) {
+        const centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / currentZoom;
+        const centerY = (viewport.scrollTop + viewport.clientHeight / 2) / currentZoom;
+
+        requestAnimationFrame(() => {
+          viewport.scrollLeft = Math.max(0, centerX * clampedZoom - viewport.clientWidth / 2);
+          viewport.scrollTop = Math.max(0, centerY * clampedZoom - viewport.clientHeight / 2);
+          setVisibleChunks(getVisibleChunks(viewport, clampedZoom));
+        });
+      }
+
+      return clampedZoom;
+    });
   }
 
   useEffect(() => {
@@ -541,11 +595,19 @@ export function HomepageClient({
 
     // Start visitors near world-space 0,0 with room to pan in every direction.
     viewport.scrollTo({
-      left: Math.max(0, CANVAS_ORIGIN - viewport.clientWidth / 2),
-      top: Math.max(0, CANVAS_ORIGIN - viewport.clientHeight / 2),
+      left: Math.max(0, CANVAS_ORIGIN * canvasZoom - viewport.clientWidth / 2),
+      top: Math.max(0, CANVAS_ORIGIN * canvasZoom - viewport.clientHeight / 2),
       behavior: "instant",
     });
     requestAnimationFrame(updateVisibleChunks);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (generationTipTimerRef.current) {
+        window.clearTimeout(generationTipTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -813,6 +875,7 @@ export function HomepageClient({
         setIsPromptOpen(false);
         setGenerationStatus(null);
         window.history.pushState(null, "", `/generation/${generatedArtwork.generationId}`);
+        showFrameSelectionTip();
         return;
       }
 
@@ -1002,7 +1065,17 @@ export function HomepageClient({
         onPointerCancel={onPointerUp}
         onScroll={updateVisibleChunks}
       >
-        <section className="canvas-field" aria-label="Generated image canvas">
+        <section
+          className="canvas-field"
+          aria-label="Generated image canvas"
+          style={
+            {
+              width: `${CANVAS_SIZE * canvasZoom}px`,
+              height: `${CANVAS_SIZE * canvasZoom}px`,
+              "--canvas-zoom": canvasZoom,
+            } as CSSProperties
+          }
+        >
           {shouldShowOnboarding ? (
             <div
               className="canvas-artwork canvas-onboarding"
@@ -1041,8 +1114,8 @@ export function HomepageClient({
                 data-artwork-id={artwork.id}
                 data-canvas-key={placement.key}
                 style={{
-                  left: `${placement.x}px`,
-                  top: `${placement.y}px`,
+                  left: `${placement.x * canvasZoom}px`,
+                  top: `${placement.y * canvasZoom}px`,
                 }}
                 onClick={(event) => focusArtwork(placement, event.currentTarget)}
               >
@@ -1077,6 +1150,45 @@ export function HomepageClient({
           })}
         </section>
       </div>
+
+      <div
+        className={cn("canvas-zoom-controls", selectedArtwork && "is-suppressed")}
+        aria-label="Canvas zoom controls"
+      >
+        <button
+          type="button"
+          onClick={() => updateCanvasZoom(canvasZoom - CANVAS_ZOOM_STEP)}
+          disabled={canvasZoom <= CANVAS_ZOOM_MIN}
+          aria-label="Zoom out"
+          title="Zoom out"
+        >
+          <span aria-hidden="true">−</span>
+        </button>
+        <button
+          type="button"
+          className="canvas-zoom-value"
+          onClick={() => updateCanvasZoom(1)}
+          aria-label={`Reset zoom. Current zoom ${Math.round(canvasZoom * 100)} percent`}
+          title="Reset zoom"
+        >
+          {Math.round(canvasZoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => updateCanvasZoom(canvasZoom + CANVAS_ZOOM_STEP)}
+          disabled={canvasZoom >= CANVAS_ZOOM_MAX}
+          aria-label="Zoom in"
+          title="Zoom in"
+        >
+          <span aria-hidden="true">+</span>
+        </button>
+      </div>
+
+      {showGenerationFrameTip ? (
+        <div className="generation-frame-tip" role="status" aria-live="polite">
+          Use the arrow keys to select a frame, then press Enter.
+        </div>
+      ) : null}
 
       {selectedArtwork ? (
         <aside
