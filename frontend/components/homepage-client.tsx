@@ -1444,6 +1444,17 @@ export function HomepageClient({
         </aside>
       ) : null}
 
+      {isPromptOpen && !isGenerating && !selectedArtwork ? (
+        <div
+          className="prompt-dismiss-layer"
+          aria-hidden="true"
+          onPointerDown={() => {
+            setIsPromptOpen(false);
+            setGenerationError(null);
+          }}
+        />
+      ) : null}
+
       <form
         className={cn(
           "floating-generate",

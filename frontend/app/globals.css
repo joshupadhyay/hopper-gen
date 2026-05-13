@@ -1092,6 +1092,14 @@ img {
   line-height: 1.45;
 }
 
+.prompt-dismiss-layer {
+  position: fixed;
+  z-index: 34;
+  inset: 0;
+  background: transparent;
+  cursor: default;
+}
+
 .floating-generate {
   position: fixed;
   z-index: 35;
