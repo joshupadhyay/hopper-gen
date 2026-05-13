@@ -88,7 +88,7 @@ const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
 const X_PROFILE_COOKIE = "hopper_x_profile";
 const FOCUS_SCROLL_DURATION_MS = 760;
-const PERSONAL_SITE_URL = "https://github.com/joshupadhyay";
+const PERSONAL_SITE_URL = "https://joshupadhyay.xyz";
 const HEADER_HIDE_DELAY_MS = 4800;
 const HEADER_REVEAL_ZONE_PX = 96;
 const ONBOARDING_AUTO_DISMISS_MS = 6500;
@@ -106,6 +106,11 @@ const CHUNK_COLUMNS = 4;
 const CHUNK_ROWS = 2;
 const ONBOARDING_MESSAGE =
   "Click an image to expand it. Use the plus button to generate your own masterpiece";
+const FIRST_VISIT_GUIDE_ITEMS = [
+  "Drag the canvas to move around the museum. Use two fingers or command-scroll to zoom.",
+  "Click any artwork to bring it forward and see the wall label.",
+  "Press the plus button to write a prompt, then submit it to create an image.",
+];
 const ONBOARDING_PLACEMENT: CanvasOnboardingPlacement = {
   key: "onboarding:center",
   x: CANVAS_ORIGIN - 210,
@@ -341,6 +346,12 @@ function readLayoutSeed() {
   return nextSeed;
 }
 
+function hasStoredLayoutSeed() {
+  if (typeof window === "undefined") return true;
+
+  return window.localStorage.getItem(LAYOUT_SEED_STORAGE_KEY) !== null;
+}
+
 function readOnboardingDismissed() {
   if (typeof window === "undefined") return true;
 
@@ -526,6 +537,7 @@ export function HomepageClient({
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(true);
+  const [showFirstVisitGuide, setShowFirstVisitGuide] = useState(false);
 
   const galleryArtworks = useMemo<GalleryArtwork[]>(
     () => [...generatedArtworks, ...artworks],
@@ -545,7 +557,8 @@ export function HomepageClient({
   const previousFrame = FRAME_TONES[modulo(frameIndex - 1, FRAME_TONES.length)];
   const nextFrame = FRAME_TONES[modulo(frameIndex + 1, FRAME_TONES.length)];
   const generatedImageCount = galleryArtworks.length;
-  const shouldShowOnboarding = generatedArtworks.length === 0 && !isOnboardingDismissed;
+  const shouldShowOnboarding =
+    generatedArtworks.length === 0 && !isOnboardingDismissed && !showFirstVisitGuide;
   const isDraftSelected = Boolean(
     selectedArtwork &&
       !selectedArtwork.published &&
@@ -602,8 +615,11 @@ export function HomepageClient({
     const viewport = viewportRef.current;
     if (!viewport) return;
 
+    const hadStoredLayoutSeed = hasStoredLayoutSeed();
+
     setLayoutSeed(readLayoutSeed());
     setIsOnboardingDismissed(readOnboardingDismissed());
+    setShowFirstVisitGuide((current) => current || !hadStoredLayoutSeed);
 
     // Start visitors near world-space 0,0 with room to pan in every direction.
     viewport.scrollTo({
@@ -788,6 +804,12 @@ export function HomepageClient({
   function dismissOnboarding() {
     writeOnboardingDismissed();
     setIsOnboardingDismissed(true);
+  }
+
+  function dismissFirstVisitGuide() {
+    writeOnboardingDismissed();
+    setIsOnboardingDismissed(true);
+    setShowFirstVisitGuide(false);
   }
 
   async function submitGeneration(event: FormEvent<HTMLFormElement>) {
@@ -1156,6 +1178,30 @@ export function HomepageClient({
         </nav>
       </header>
 
+      {showFirstVisitGuide ? (
+        <div className="first-visit-scrim" role="presentation">
+          <section
+            className="first-visit-guide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="first-visit-title"
+          >
+            <div className="first-visit-copy">
+              <span>Welcome</span>
+              <h2 id="first-visit-title">A quick way through the museum</h2>
+              <ul>
+                {FIRST_VISIT_GUIDE_ITEMS.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <button type="button" onClick={dismissFirstVisitGuide}>
+              Start exploring
+            </button>
+          </section>
+        </div>
+      ) : null}
+
       <div
         ref={viewportRef}
         className="infinite-viewport"
@@ -1254,7 +1300,7 @@ export function HomepageClient({
 
       {showGenerationFrameTip ? (
         <div className="generation-frame-tip" role="status" aria-live="polite">
-          Use the arrow keys to select a frame, then press Enter.
+          Use the left and right arrow keys to choose a frame, then press Enter.
         </div>
       ) : null}
 
@@ -1262,10 +1308,11 @@ export function HomepageClient({
         <aside
           className={cn(
             "focus-workflow",
+            isDraftSelected && "is-framing",
             isDraftSelected && isComposing && "is-composing",
             !isDraftSelected && "is-viewing",
           )}
-          onClick={clearSelectedArtwork}
+          onClick={isDraftSelected ? undefined : clearSelectedArtwork}
         >
           <div className="focus-viewer">
             <div className="focus-stage">
@@ -1347,11 +1394,11 @@ export function HomepageClient({
                 <div className="frame-instruction">
                   <div className="frame-instruction-copy">
                     <p className={!isComposing && showFrameHint ? "" : "is-hidden"}>
-                      Use the arrow keys to select a frame.
+                      Use the left and right arrow keys to choose a frame.
                     </p>
                     {!isComposing ? (
                       <p className="frame-instruction-note">
-                        Choose a frame for your masterpiece with the arrow keys
+                        Pick a frame, then press Enter to add the label.
                       </p>
                     ) : null}
                   </div>
