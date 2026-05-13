@@ -86,7 +86,6 @@ const LAYOUT_SEED_TTL_MS = 60 * 60 * 1000;
 const ONBOARDING_DISMISSED_STORAGE_KEY = "hopper-gallery-empty-onboarding-dismissed-v2";
 const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
-const X_PROFILE_COOKIE = "hopper_x_profile";
 const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://joshupadhyay.xyz";
 const HEADER_HIDE_DELAY_MS = 4800;
@@ -198,30 +197,6 @@ function readOwnerToken() {
   const nextToken = createLayoutSeed();
   window.localStorage.setItem(OWNER_TOKEN_STORAGE_KEY, nextToken);
   return nextToken;
-}
-
-function readCookie(name: string) {
-  if (typeof document === "undefined") return null;
-
-  const match = document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith(`${name}=`));
-
-  return match ? decodeURIComponent(match.split("=").slice(1).join("=")) : null;
-}
-
-function decodeBase64UrlJson<T>(value: string) {
-  try {
-    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = normalized.padEnd(
-      normalized.length + ((4 - (normalized.length % 4)) % 4),
-      "=",
-    );
-
-    return JSON.parse(window.atob(padded)) as T;
-  } catch {
-    return null;
-  }
 }
 
 function absoluteUrl(pathOrUrl: string) {
@@ -523,7 +498,6 @@ export function HomepageClient({
   const [description, setDescription] = useState("");
   const [author, setAuthor] = useState("");
   const [showFrameHint, setShowFrameHint] = useState(false);
-  const [isTwitterConnectPending, setIsTwitterConnectPending] = useState(false);
   const [ownerToken, setOwnerToken] = useState("");
   const [generatedArtworks, setGeneratedArtworks] =
     useState<OutputGalleryImage[]>(initialGeneratedArtworks);
@@ -565,8 +539,6 @@ export function HomepageClient({
       selectedArtwork.isDraft &&
       selectedArtwork.generationId,
   );
-  const isAuthorSignedWithX = Boolean(xProfileUrl(author));
-
   function updateVisibleChunks() {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -640,33 +612,6 @@ export function HomepageClient({
 
   useEffect(() => {
     setOwnerToken(readOwnerToken());
-  }, []);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const xHandle = params.get("xHandle");
-
-    if (xHandle) {
-      setAuthor(xHandle);
-      params.delete("xAuth");
-      params.delete("xHandle");
-      const query = params.toString();
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
-      );
-      return;
-    }
-
-    const profileCookie = readCookie(X_PROFILE_COOKIE);
-    const profile = profileCookie
-      ? decodeBase64UrlJson<{ username?: string }>(profileCookie)
-      : null;
-
-    if (profile?.username) {
-      setAuthor(`@${profile.username}`);
-    }
   }, []);
 
   useEffect(() => {
@@ -1057,38 +1002,6 @@ export function HomepageClient({
     }
   }
 
-  async function connectTwitter() {
-    setIsTwitterConnectPending(true);
-    try {
-      const returnTo =
-        selectedArtwork?.isDraft && selectedArtwork.generationId
-          ? `/generation/${selectedArtwork.generationId}`
-          : window.location.pathname;
-      const response = await fetch("/api/auth/x/start", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ returnTo }),
-      });
-      const payload = await readJsonResponse<{
-        authUrl?: string;
-        fallbackHandle?: string;
-      }>(response);
-
-      if (payload.authUrl) {
-        window.location.assign(payload.authUrl);
-        return;
-      }
-
-      setAuthor(payload.fallbackHandle ?? "@hopper_guest");
-    } catch {
-      setAuthor("@hopper_guest");
-    } finally {
-      setIsTwitterConnectPending(false);
-    }
-  }
-
   async function submitDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedArtwork?.generationId || isFinalizing) return;
@@ -1445,35 +1358,12 @@ export function HomepageClient({
 
                 <label>
                   <span>By</span>
-                  <div className="author-row">
-                    <input
-                      value={author}
-                      onChange={(event) => setAuthor(event.target.value)}
-                      placeholder="anonymous"
-                      maxLength={40}
-                    />
-                    <button
-                      type="button"
-                      className="x-connect-button"
-                      onClick={connectTwitter}
-                      disabled={isTwitterConnectPending}
-                      aria-label={
-                        isAuthorSignedWithX ? "Sign your work with X" : "Connect X account"
-                      }
-                      title={isAuthorSignedWithX ? "Sign your work with X" : "Connect X account"}
-                    >
-                      {isTwitterConnectPending ? (
-                        <span aria-hidden="true">...</span>
-                      ) : (
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path
-                            d="M13.8 10.5 21.1 2h-1.7l-6.3 7.4L8 2H2.2l7.7 11.1L2.2 22h1.7l6.7-7.8 5.4 7.8h5.8l-8-11.5Zm-2.4 2.8-.8-1.1L4.4 3.3h2.8l5 7.2.8 1.1 6.5 9.2h-2.8l-5.3-7.5Z"
-                            fill="currentColor"
-                          />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
+                  <input
+                    value={author}
+                    onChange={(event) => setAuthor(event.target.value)}
+                    placeholder="anonymous"
+                    maxLength={40}
+                  />
                 </label>
 
                 <div className="museum-card-foot">

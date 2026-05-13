@@ -911,8 +911,7 @@ img {
 }
 
 .museum-card-head,
-.museum-card-foot,
-.author-row {
+.museum-card-foot {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -1068,28 +1067,13 @@ img {
   white-space: nowrap;
 }
 
-.museum-card-head button,
-.author-row button {
+.museum-card-head button {
   background: rgba(255, 254, 249, 0.72);
   color: #171513;
 }
 
 .museum-card-head button {
   padding: 0.72rem 1.02rem;
-}
-
-.x-connect-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3.35rem;
-  align-self: stretch;
-  padding: 0;
-}
-
-.x-connect-button svg {
-  width: 1.1rem;
-  height: 1.1rem;
 }
 
 .museum-card-foot span,
