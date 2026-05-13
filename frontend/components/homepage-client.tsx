@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   FormEvent,
   PointerEvent,
+  WheelEvent,
   useEffect,
   useMemo,
   useRef,
@@ -94,9 +95,9 @@ const ONBOARDING_AUTO_DISMISS_MS = 6500;
 const GENERATION_FRAME_TIP_MS = 2000;
 const CANVAS_SIZE = 160000;
 const CANVAS_ORIGIN = CANVAS_SIZE / 2;
-const CANVAS_ZOOM_MIN = 0.7;
+const CANVAS_ZOOM_MIN = 0.5;
 const CANVAS_ZOOM_MAX = 1.25;
-const CANVAS_ZOOM_STEP = 0.1;
+const CANVAS_ZOOM_DEFAULT = 0.7;
 const CHUNK_WIDTH = 1800;
 const CHUNK_HEIGHT = 1400;
 const CHUNK_BUFFER = 1;
@@ -492,6 +493,14 @@ export function HomepageClient({
     scrollLeft: 0,
     scrollTop: 0,
   });
+  const activePointersRef = useRef(
+    new Map<number, { clientX: number; clientY: number; pointerType: string }>(),
+  );
+  const pinchRef = useRef({
+    isPinching: false,
+    startDistance: 0,
+    startZoom: 1,
+  });
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [selectedTileKey, setSelectedTileKey] = useState<string | null>(null);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
@@ -510,7 +519,7 @@ export function HomepageClient({
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [generationPrompt, setGenerationPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [canvasZoom, setCanvasZoom] = useState(1);
+  const [canvasZoom, setCanvasZoom] = useState(CANVAS_ZOOM_DEFAULT);
   const [showGenerationFrameTip, setShowGenerationFrameTip] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -564,7 +573,7 @@ export function HomepageClient({
     }, GENERATION_FRAME_TIP_MS);
   }
 
-  function updateCanvasZoom(nextZoom: number) {
+  function updateCanvasZoom(nextZoom: number, anchor?: { clientX: number; clientY: number }) {
     const viewport = viewportRef.current;
 
     setCanvasZoom((currentZoom) => {
@@ -572,12 +581,15 @@ export function HomepageClient({
       if (clampedZoom === currentZoom) return currentZoom;
 
       if (viewport) {
-        const centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / currentZoom;
-        const centerY = (viewport.scrollTop + viewport.clientHeight / 2) / currentZoom;
+        const viewportRect = viewport.getBoundingClientRect();
+        const anchorX = anchor ? anchor.clientX - viewportRect.left : viewport.clientWidth / 2;
+        const anchorY = anchor ? anchor.clientY - viewportRect.top : viewport.clientHeight / 2;
+        const focalX = (viewport.scrollLeft + anchorX) / currentZoom;
+        const focalY = (viewport.scrollTop + anchorY) / currentZoom;
 
         requestAnimationFrame(() => {
-          viewport.scrollLeft = Math.max(0, centerX * clampedZoom - viewport.clientWidth / 2);
-          viewport.scrollTop = Math.max(0, centerY * clampedZoom - viewport.clientHeight / 2);
+          viewport.scrollLeft = Math.max(0, focalX * clampedZoom - anchorX);
+          viewport.scrollTop = Math.max(0, focalY * clampedZoom - anchorY);
           setVisibleChunks(getVisibleChunks(viewport, clampedZoom));
         });
       }
@@ -888,8 +900,72 @@ export function HomepageClient({
     }
   }
 
+  function touchPointers() {
+    return Array.from(activePointersRef.current.values()).filter(
+      (pointer) => pointer.pointerType === "touch",
+    );
+  }
+
+  function pointerDistance(
+    first: { clientX: number; clientY: number },
+    second: { clientX: number; clientY: number },
+  ) {
+    return Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+  }
+
+  function pointerMidpoint(
+    first: { clientX: number; clientY: number },
+    second: { clientX: number; clientY: number },
+  ) {
+    return {
+      clientX: (first.clientX + second.clientX) / 2,
+      clientY: (first.clientY + second.clientY) / 2,
+    };
+  }
+
+  function startPinchZoom() {
+    const pointers = touchPointers();
+    if (pointers.length < 2) return false;
+
+    const startDistance = pointerDistance(pointers[0], pointers[1]);
+    if (startDistance <= 0) return false;
+
+    pinchRef.current = {
+      isPinching: true,
+      startDistance,
+      startZoom: canvasZoom,
+    };
+    dragRef.current.isDragging = false;
+    return true;
+  }
+
+  function onCanvasWheel(event: WheelEvent<HTMLDivElement>) {
+    if (!event.ctrlKey && !event.metaKey) return;
+
+    event.preventDefault();
+    const zoomMultiplier = Math.exp(-event.deltaY * 0.0025);
+    updateCanvasZoom(canvasZoom * zoomMultiplier, {
+      clientX: event.clientX,
+      clientY: event.clientY,
+    });
+  }
+
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
+    if (event.pointerType === "touch") {
+      activePointersRef.current.set(event.pointerId, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        pointerType: event.pointerType,
+      });
+    }
+
+    if (event.pointerType === "touch" && activePointersRef.current.size >= 2) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      startPinchZoom();
+      return;
+    }
+
     if ((event.target as HTMLElement).closest(".canvas-artwork")) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -909,6 +985,24 @@ export function HomepageClient({
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const viewport = viewportRef.current;
     const drag = dragRef.current;
+    if (event.pointerType === "touch" && activePointersRef.current.has(event.pointerId)) {
+      activePointersRef.current.set(event.pointerId, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        pointerType: event.pointerType,
+      });
+
+      const pointers = touchPointers();
+      const pinch = pinchRef.current;
+      if (pinch.isPinching && pointers.length >= 2) {
+        event.preventDefault();
+        const nextDistance = pointerDistance(pointers[0], pointers[1]);
+        const midpoint = pointerMidpoint(pointers[0], pointers[1]);
+        updateCanvasZoom((pinch.startZoom * nextDistance) / pinch.startDistance, midpoint);
+        return;
+      }
+    }
+
     if (!viewport || !drag.isDragging || drag.pointerId !== event.pointerId) return;
 
     viewport.scrollLeft = drag.scrollLeft - (event.clientX - drag.startX);
@@ -919,14 +1013,20 @@ export function HomepageClient({
     const viewport = viewportRef.current;
     const drag = dragRef.current;
     const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    const wasPinching = pinchRef.current.isPinching;
 
     if (viewport?.hasPointerCapture(event.pointerId)) {
       viewport.releasePointerCapture(event.pointerId);
+    }
+    activePointersRef.current.delete(event.pointerId);
+    if (touchPointers().length < 2) {
+      pinchRef.current.isPinching = false;
     }
     dragRef.current.isDragging = false;
 
     if (
       selectedArtwork?.published &&
+      !wasPinching &&
       drag.pointerId === event.pointerId &&
       moved < 6 &&
       !(event.target as HTMLElement).closest(".canvas-artwork")
@@ -1064,6 +1164,7 @@ export function HomepageClient({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onScroll={updateVisibleChunks}
+        onWheel={onCanvasWheel}
       >
         <section
           className="canvas-field"
@@ -1149,39 +1250,6 @@ export function HomepageClient({
             );
           })}
         </section>
-      </div>
-
-      <div
-        className={cn("canvas-zoom-controls", selectedArtwork && "is-suppressed")}
-        aria-label="Canvas zoom controls"
-      >
-        <button
-          type="button"
-          onClick={() => updateCanvasZoom(canvasZoom - CANVAS_ZOOM_STEP)}
-          disabled={canvasZoom <= CANVAS_ZOOM_MIN}
-          aria-label="Zoom out"
-          title="Zoom out"
-        >
-          <span aria-hidden="true">−</span>
-        </button>
-        <button
-          type="button"
-          className="canvas-zoom-value"
-          onClick={() => updateCanvasZoom(1)}
-          aria-label={`Reset zoom. Current zoom ${Math.round(canvasZoom * 100)} percent`}
-          title="Reset zoom"
-        >
-          {Math.round(canvasZoom * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() => updateCanvasZoom(canvasZoom + CANVAS_ZOOM_STEP)}
-          disabled={canvasZoom >= CANVAS_ZOOM_MAX}
-          aria-label="Zoom in"
-          title="Zoom in"
-        >
-          <span aria-hidden="true">+</span>
-        </button>
       </div>
 
       {showGenerationFrameTip ? (
