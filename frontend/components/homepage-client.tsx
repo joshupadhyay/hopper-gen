@@ -88,6 +88,7 @@ const OWNER_TOKEN_STORAGE_KEY = "hopper-gallery-owner-token";
 const OWNER_TOKEN_HEADER = "x-hopper-owner-token";
 const FOCUS_SCROLL_DURATION_MS = 760;
 const PERSONAL_SITE_URL = "https://joshupadhyay.xyz";
+const HOPPER_BLOG_URL = "https://www.joshupadhyay.xyz/blog/creating-the-impressionist-gallery";
 const HEADER_HIDE_DELAY_MS = 4800;
 const HEADER_REVEAL_ZONE_PX = 96;
 const ONBOARDING_AUTO_DISMISS_MS = 6500;
@@ -1088,7 +1089,9 @@ export function HomepageClient({
           <a href={PERSONAL_SITE_URL} target="_blank" rel="noreferrer">
             Josh Upadhyay
           </a>
-          <Link href="/about">About</Link>
+          <a href={HOPPER_BLOG_URL} target="_blank" rel="noreferrer">
+            About
+          </a>
         </nav>
       </header>
 
